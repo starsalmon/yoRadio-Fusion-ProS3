@@ -183,6 +183,13 @@ void Config::init() {
   if (store.alsLuxMin_x10 < 1) store.alsLuxMin_x10 = 1;
   if (store.alsLuxMax_x10 < store.alsLuxMin_x10) store.alsLuxMax_x10 = store.alsLuxMin_x10;
 
+  // Screensaver now-playing overlay duration (added in CONFIG_VERSION 26, appended
+  // at the end of config_t). Migration from v25 writes the default; clamp here so a
+  // stale EEPROM byte cannot hide the band (0) or leave it up for minutes (255).
+  if (store.screensaverNpDuration < 2 || store.screensaverNpDuration > 30) {
+    saveValue(&store.screensaverNpDuration, (uint8_t)SCREENSAVER_NP_DURATION_DEFAULT, false);
+  }
+
   // Restore SD resume position (absolute file position). This is only applied
   // when playing the same SD track that was last stopped.
   sdResumePos = store.lastSdResumePos;

@@ -39,8 +39,11 @@ band for a few seconds: song title, artist (split on `" - "` like the player), a
 Bluetooth RX uses the same title/artist sources as the player UI.
 
 - **Trigger:** `NEWTITLE` after a real change; identical signatures are ignored. Placeholder titles
-  (`[connecting]`, stopped, timeout, empty) are skipped.
-- **Not on saver start:** entering screensaver does **not** flash current metadata — only updates while the saver runs.
+  (`[connecting]`, stopped, timeout, empty) are skipped. Bursts settle for 300 ms, then the latest
+  title/artist is shown.
+- **Not on saver start:** entering screensaver seeds the current signature and does **not** flash
+  existing metadata — only updates that arrive while the saver runs. ICY repeats of the same track
+  are ignored.
 - **Duration:** `screensaverNpDuration` (EEPROM), default `SCREENSAVER_NP_DURATION_DEFAULT` (5 s). HTTP: `screensavernpduration=N`.
 - **Blank / sleep:** `SCREENBLANK`, `dspon=0`, or panel asleep → no overlay and no wake.
 - **Fluid / GoL:** band is composited into the PSRAM framebuffer; affected 16-row strips are pushed (heal blit when it hides).

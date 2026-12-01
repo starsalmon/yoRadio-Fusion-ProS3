@@ -5,6 +5,8 @@
 // Wired from metadata change hooks; does not show on screensaver enter (only real updates).
 
 void screensaver_np_reset();
+// Seed the current title signature without showing a band (call after enter, once leave()'s reset has run).
+void screensaver_np_onEnter();
 void screensaver_np_onMetadata();
 bool screensaver_np_isActive();
 // True while the band is visible or the next frame must erase it (fluid partial blit).

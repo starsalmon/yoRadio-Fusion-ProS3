@@ -15,6 +15,7 @@
 #ifdef DSP_LCD
 
 void screensaver_np_reset() {}
+void screensaver_np_onEnter() {}
 void screensaver_np_onMetadata() {}
 bool screensaver_np_isActive() { return false; }
 bool screensaver_np_needsFrame() { return false; }
@@ -163,10 +164,13 @@ static void paintBandAt(Adafruit_GFX& gfx, int x0, int y0, int bandW, int bandH,
 }
 
 static char s_sig[192];
+static char s_pending[192];
+static uint32_t s_pendingAt = 0;
 static uint32_t s_hideMs = 0;
 static uint8_t s_bandH = 0;
 static bool s_heal = false;
 static Lines s_lines;
+constexpr uint32_t kDebounceMs = 300;
 
 static bool eligible() {
   if (!config.isScreensaver) return false;
@@ -196,19 +200,42 @@ static void armOverlay() {
 
 void screensaver_np_reset() {
   s_sig[0] = '\0';
+  s_pending[0] = '\0';
+  s_pendingAt = 0;
   s_hideMs = 0;
   s_heal = false;
   memset(&s_lines, 0, sizeof(s_lines));
 }
 
+void screensaver_np_onEnter() {
+  // leave() has just reset; remember the title already on screen so an ICY
+  // repeat of the same track does not flash the band.
+  makeSignature(s_sig, sizeof(s_sig));
+  s_pending[0] = '\0';
+  s_pendingAt = 0;
+}
+
 void screensaver_np_onMetadata() {
-  if (!eligible()) return;
   char sig[192];
   makeSignature(sig, sizeof(sig));
   if (sig[0] == '\0') return;
-  if (strcmp(sig, s_sig) == 0) return;
-  strlcpy(s_sig, sig, sizeof(s_sig));
-  armOverlay();
+  if (strcmp(sig, s_sig) == 0) {
+    s_pending[0] = '\0';
+    s_pendingAt = 0;
+    return;
+  }
+  if (!eligible()) {
+    // Keep the signature current while blanked/asleep so turning the panel
+    // back on does not treat the existing title as a new change.
+    strlcpy(s_sig, sig, sizeof(s_sig));
+    s_pending[0] = '\0';
+    s_pendingAt = 0;
+    return;
+  }
+  // Settle bursty metadata (ICY/BT) for kDebounceMs before showing the latest.
+  if (s_pending[0] && strcmp(s_pending, sig) == 0) return;
+  strlcpy(s_pending, sig, sizeof(s_pending));
+  s_pendingAt = millis();
 }
 
 bool screensaver_np_isActive() {
@@ -219,6 +246,14 @@ bool screensaver_np_isActive() {
 bool screensaver_np_needsFrame() { return screensaver_np_isActive() || s_heal; }
 
 void screensaver_np_tick() {
+  if (s_pending[0] && (int32_t)(millis() - s_pendingAt) >= (int32_t)kDebounceMs) {
+    if (eligible() && strcmp(s_pending, s_sig) != 0) {
+      strlcpy(s_sig, s_pending, sizeof(s_sig));
+      armOverlay();
+    }
+    s_pending[0] = '\0';
+    s_pendingAt = 0;
+  }
   if (s_hideMs == 0) return;
   if ((int32_t)(millis() - s_hideMs) >= 0) {
     s_hideMs = 0;

@@ -33,6 +33,7 @@ bool screensaver_isAnimated() {
 void screensaver_enter(displayMode_e mode) {
   screensaver_leave();
   if (mode == SCREENBLANK) return;
+  screensaver_np_onEnter();
   const uint8_t want = screensaver_styleClamp(config.store.screensaverStyle);
 #if !defined(BOARD_HAS_PSRAM) || DSP_MODEL != DSP_ILI9341
   s_active = SS_CLOCK;

@@ -1,5 +1,6 @@
 // Game of Life screensaver — logic ported from starsalmon/GoL (128×128 desk toy).
 #include "screensaver.h"
+#include "ss_nowplaying.h"
 #include "psram_alloc.h"
 #include "../displays/dspcore.h"
 #include "../core/config.h"
@@ -230,6 +231,11 @@ void ss_gol_tick() {
   memcpy(g_history[g_histIdx], g_grid, (size_t)GW * GH / 8);
   g_histIdx = (g_histIdx + 1) % HISTORY;
   renderScaled();
+  if (screensaver_np_isActive()) {
+    uint8_t m[32];
+    memset(m, 0, sizeof(m));
+    screensaver_np_paintFb(g_fb, dsp.width(), dsp.height(), m);
+  }
   blit();
 }
 

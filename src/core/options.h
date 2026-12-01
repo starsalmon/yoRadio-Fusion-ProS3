@@ -630,6 +630,9 @@ The connection tables are located here https://github.com/e2002/yoradio#connecti
     #define REAL_LEDBUILTIN LED_BUILTIN
 #endif
 
+#ifndef SCREENSAVER_NP_DURATION_DEFAULT
+  #define SCREENSAVER_NP_DURATION_DEFAULT 5
+#endif
 #ifndef SCREENSAVERSTARTUPDELAY
   #define SCREENSAVERSTARTUPDELAY 5
 #endif

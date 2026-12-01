@@ -28,8 +28,23 @@ Three styles are selectable via EEPROM / web socket / HTTP commands (same path a
 | `<root>cmd/screensavertimeout` | `<root>screensavertimeout` | seconds (5..) | number "Screensaver Idle Timeout" |
 | `<root>cmd/screensaverplaying` | `<root>screensaverplaying` | `ON`/`OFF` | switch "Screensaver While Playing" |
 | `<root>cmd/screensaverplayingtimeout` | `<root>screensaverplayingtimeout` | minutes (1..1080) | number "Screensaver Playing Timeout" |
+| `<root>cmd/screensavernpduration` | `<root>screensavernpduration` | seconds (2..30) | number "Screensaver Now Playing Duration" |
 
 Enable/timeout changes use the existing setters, which return the screen to the player (same as the web UI).
+
+## Now-playing overlay
+
+While the saver is on screen (clock, fluid, or GoL) and the panel is on, a **metadata change** shows a bottom
+band for a few seconds: song title, artist (split on `" - "` like the player), and station name when it differs.
+Bluetooth RX uses the same title/artist sources as the player UI.
+
+- **Trigger:** `NEWTITLE` after a real change; identical signatures are ignored. Placeholder titles
+  (`[connecting]`, stopped, timeout, empty) are skipped.
+- **Not on saver start:** entering screensaver does **not** flash current metadata — only updates while the saver runs.
+- **Duration:** `screensaverNpDuration` (EEPROM), default `SCREENSAVER_NP_DURATION_DEFAULT` (5 s). HTTP: `screensavernpduration=N`.
+- **Blank / sleep:** `SCREENBLANK`, `dspon=0`, or panel asleep → no overlay and no wake.
+- **Fluid / GoL:** band is composited into the PSRAM framebuffer; affected 16-row strips are pushed (heal blit when it hides).
+- **Clock:** band drawn over the bouncing clock in one short TFT transaction per frame while active.
 
 ## RAM / PSRAM
 

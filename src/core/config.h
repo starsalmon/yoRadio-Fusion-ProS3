@@ -55,7 +55,7 @@
   #define ESP_ARDUINO_3 1
 #endif
 
-#define CONFIG_VERSION  25
+#define CONFIG_VERSION  26
 
 enum playMode_e : uint8_t {  //DLNA mod
   PM_WEB    = 0,
@@ -308,6 +308,8 @@ struct config_t
   uint8_t   screensaverStyle;
   // GoL palette: 0..6 = white/rainbow/heatmap/neon/plasma/fire; 7 = rotate style on auto-reseed.
   uint8_t   screensaverGolStyle;
+  // Now-playing overlay on screensavers: visible duration in seconds (2..30).
+  uint8_t   screensaverNpDuration;
 };
 
 #if IR_PIN != 255
@@ -494,6 +496,7 @@ class Config {
     void setScreensaverPlayingBlank(bool val);
     void setScreensaverStyle(uint8_t val);
     void setScreensaverGolStyle(uint8_t val);
+    void setScreensaverNpDuration(uint8_t val);
     void setSntpOne(const char *val);
     void setShowweather(bool val);
     void setShowlogos(bool val);

@@ -1,5 +1,6 @@
 #include "../core/options.h"   // DSP_MODEL etc. (config.h/display.h do not pull it in)
 #include "screensaver.h"
+#include "ss_nowplaying.h"
 #include "../core/config.h"
 #include "../core/display.h"
 #include "../displays/dspcore.h"
@@ -55,11 +56,13 @@ void screensaver_enter(displayMode_e mode) {
 void screensaver_leave() {
   ss_fluid_end();
   ss_gol_end();
+  screensaver_np_reset();
   s_active = SS_CLOCK;
 }
 
 void screensaver_tick() {
   if (!config.isScreensaver || display.mode() != SCREENSAVER) return;
+  screensaver_np_tick();
   if (!config.store.dspon) return;
   switch (s_active) {
     case SS_FLUID: ss_fluid_tick(); break;

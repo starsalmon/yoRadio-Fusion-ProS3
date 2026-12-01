@@ -355,11 +355,12 @@ static const char* ssStyleName(uint8_t v){ v = screensaver_styleClamp(v); return
 static const char* golStyleName(uint8_t v){ v = screensaver_golStyleClamp(v); return v < SS_GOL_STYLE_COUNT ? kGolStyleNames[v] : "Random"; }
 static void mqttPublishScreensaver(bool force = false) {
   if (!mqttClient.connected()) return;
-  static int s_sty = -1, s_gol = -1, s_en = -1, s_to = -1, s_pen = -1, s_pto = -1;
+  static int s_sty = -1, s_gol = -1, s_en = -1, s_to = -1, s_pen = -1, s_pto = -1, s_npd = -1;
   const int sty = screensaver_styleClamp(config.store.screensaverStyle);
   const int gol = screensaver_golStyleClamp(config.store.screensaverGolStyle);
   const int en = config.store.screensaverEnabled ? 1 : 0, to = config.store.screensaverTimeout;
   const int pen = config.store.screensaverPlayingEnabled ? 1 : 0, pto = config.store.screensaverPlayingTimeout;
+  const int npd = config.store.screensaverNpDuration;
   char t[160], b[8];
   if (force || sty != s_sty) { s_sty = sty; snprintf(t, sizeof(t), "%s%s", MQTT_ROOT_TOPIC, "screensaverstyle"); mqttClient.publish(t, 0, true, ssStyleName((uint8_t)sty)); }
   if (force || gol != s_gol) { s_gol = gol; snprintf(t, sizeof(t), "%s%s", MQTT_ROOT_TOPIC, "screensavergolstyle"); mqttClient.publish(t, 0, true, golStyleName((uint8_t)gol)); }
@@ -367,6 +368,7 @@ static void mqttPublishScreensaver(bool force = false) {
   if (force || to != s_to) { s_to = to; snprintf(b, sizeof(b), "%d", to); snprintf(t, sizeof(t), "%s%s", MQTT_ROOT_TOPIC, "screensavertimeout"); mqttClient.publish(t, 0, true, b); }
   if (force || pen != s_pen) { s_pen = pen; snprintf(t, sizeof(t), "%s%s", MQTT_ROOT_TOPIC, "screensaverplaying"); mqttClient.publish(t, 0, true, pen ? "ON" : "OFF"); }
   if (force || pto != s_pto) { s_pto = pto; snprintf(b, sizeof(b), "%d", pto); snprintf(t, sizeof(t), "%s%s", MQTT_ROOT_TOPIC, "screensaverplayingtimeout"); mqttClient.publish(t, 0, true, b); }
+  if (force || npd != s_npd) { s_npd = npd; snprintf(b, sizeof(b), "%d", npd); snprintf(t, sizeof(t), "%s%s", MQTT_ROOT_TOPIC, "screensavernpduration"); mqttClient.publish(t, 0, true, b); }
 }
 static int parseSsStyle(const char* s){
   for (int i = 0; i < SS__COUNT; i++) if (strcasecmp(s, kSsStyleNames[i]) == 0) return i;
@@ -1189,6 +1191,17 @@ static void mqttPublishHADiscovery() {
   {
     char cfg[760];
     snprintf(cfg, sizeof(cfg),
+             "{\"name\":\"Screensaver Now Playing Duration\",\"unique_id\":\"%s_ssnpdur_number\","
+             "\"state_topic\":\"%sscreensavernpduration\",\"command_topic\":\"%scmd/screensavernpduration\","
+             "\"min\":2,\"max\":30,\"step\":1,\"mode\":\"box\",\"unit_of_measurement\":\"s\",\"icon\":\"mdi:music-note-outline\",\"entity_category\":\"config\","
+             "\"availability_topic\":\"%s\",\"payload_available\":\"online\",\"payload_not_available\":\"offline\","
+             "\"device\":%s}",
+             nodeId, MQTT_ROOT_TOPIC, MQTT_ROOT_TOPIC, availabilityTopic, dev);
+    pubCfg("number", "screensavernpduration", cfg);
+  }
+  {
+    char cfg[760];
+    snprintf(cfg, sizeof(cfg),
              "{\"name\":\"Audio EQ Treble\",\"unique_id\":\"%s_treble_number\","
              "\"state_topic\":\"%streble\",\"value_template\":\"{{ value|int }}\","
              "\"command_topic\":\"%scmd/treble\","
@@ -1337,7 +1350,8 @@ void onMqttConnect(bool sessionPresent) {
   mqttClient.subscribe(topic, 2);
   {
     static const char* const ssCmds[] = { "cmd/screensaverstyle", "cmd/screensavergolstyle", "cmd/screensaver",
-                                          "cmd/screensavertimeout", "cmd/screensaverplaying", "cmd/screensaverplayingtimeout" };
+                                          "cmd/screensavertimeout", "cmd/screensaverplaying", "cmd/screensaverplayingtimeout",
+                                          "cmd/screensavernpduration" };
     for (const char* c : ssCmds) {
       zeroBuffer();
       snprintf(topic, sizeof(topic), "%s%s", MQTT_ROOT_TOPIC, c);
@@ -2222,11 +2236,12 @@ void onMqttMessage(char* topic, char* payload, AsyncMqttClientMessageProperties 
   // or 0..5 / 7 (Random), idle/playing enable ON/OFF, idle timeout s, playing timeout min.
   {
     static const char* const ssCmds[] = { "cmd/screensaverstyle", "cmd/screensavergolstyle", "cmd/screensaver",
-                                          "cmd/screensavertimeout", "cmd/screensaverplaying", "cmd/screensaverplayingtimeout" };
+                                          "cmd/screensavertimeout", "cmd/screensaverplaying", "cmd/screensaverplayingtimeout",
+                                          "cmd/screensavernpduration" };
     const size_t rl = strlen(MQTT_ROOT_TOPIC);
     if (strncmp(topic, MQTT_ROOT_TOPIC, rl) == 0) {
       const char* sub = topic + rl;
-      for (int i = 0; i < 6; i++) {
+      for (int i = 0; i < 7; i++) {
         if (strcmp(sub, ssCmds[i]) != 0) continue;
         const size_t n = (len < 23) ? len : 23;
         char buf[24]; strncpy(buf, payload, n); buf[n] = '\0';
@@ -2237,6 +2252,7 @@ void onMqttMessage(char* topic, char* payload, AsyncMqttClientMessageProperties 
           case 3: { const int v = atoi(buf); if (v > 0 && v != config.store.screensaverTimeout) config.setScreensaverTimeout((uint16_t)v); break; }
           case 4: { const bool on = parseOnOff(buf); if (on != (bool)config.store.screensaverPlayingEnabled) config.setScreensaverPlayingEnabled(on); break; }
           case 5: { const int v = atoi(buf); if (v > 0 && v != config.store.screensaverPlayingTimeout) config.setScreensaverPlayingTimeout((uint16_t)v); break; }
+          case 6: { const int v = atoi(buf); if (v >= 2 && v <= 30 && v != config.store.screensaverNpDuration) config.setScreensaverNpDuration((uint8_t)v); break; }
         }
         mqttPublishScreensaver(true);
         return;

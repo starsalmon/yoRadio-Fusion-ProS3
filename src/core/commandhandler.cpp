@@ -153,6 +153,7 @@ if (strEquals(command, "brightness")) {
   if (strEquals(command, "screensaverplayingblank"))  { config.setScreensaverPlayingBlank(static_cast<bool>(atoi(value))); return true; }
   if (strEquals(command, "screensaverstyle"))       { config.setScreensaverStyle((uint8_t)atoi(value)); return true; }
   if (strEquals(command, "screensavergolstyle"))    { config.setScreensaverGolStyle((uint8_t)atoi(value)); return true; }
+  if (strEquals(command, "screensavernpduration"))  { config.setScreensaverNpDuration((uint8_t)atoi(value)); return true; }
   if (strEquals(command, "abuff")){ config.saveValue(&config.store.abuff, static_cast<uint16_t>(atoi(value))); return true; }
   if (strEquals(command, "telnet")){ config.saveValue(&config.store.telnet, static_cast<bool>(atoi(value))); telnet.toggle(); return true; }
   if (strEquals(command, "watchdog")){ config.saveValue(&config.store.watchdog, static_cast<bool>(atoi(value))); return true; }

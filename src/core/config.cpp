@@ -183,6 +183,13 @@ void Config::init() {
   if (store.alsLuxMin_x10 < 1) store.alsLuxMin_x10 = 1;
   if (store.alsLuxMax_x10 < store.alsLuxMin_x10) store.alsLuxMax_x10 = store.alsLuxMin_x10;
 
+  // Screensaver now-playing overlay duration (added in CONFIG_VERSION 26, appended
+  // at the end of config_t). Migration from v25 writes the default; clamp here so a
+  // stale EEPROM byte cannot hide the band (0) or leave it up for minutes (255).
+  if (store.screensaverNpDuration < 2 || store.screensaverNpDuration > 30) {
+    saveValue(&store.screensaverNpDuration, (uint8_t)SCREENSAVER_NP_DURATION_DEFAULT, false);
+  }
+
   // Restore SD resume position (absolute file position). This is only applied
   // when playing the same SD track that was last stopped.
   sdResumePos = store.lastSdResumePos;
@@ -400,6 +407,10 @@ void Config::_setupVersion(){
     case 24: {
       saveValue(&store.screensaverStyle, (uint8_t)0, false);
       saveValue(&store.screensaverGolStyle, (uint8_t)7, false);
+      break;
+    }
+    case 25: {
+      saveValue(&store.screensaverNpDuration, (uint8_t)SCREENSAVER_NP_DURATION_DEFAULT, false);
       break;
     }
   }
@@ -1310,6 +1321,11 @@ void Config::setScreensaverGolStyle(uint8_t val){
   if (val == store.screensaverGolStyle) return;
   saveValue(&store.screensaverGolStyle, val);
 }
+void Config::setScreensaverNpDuration(uint8_t val) {
+  val = (uint8_t)constrain(val, (int)2, (int)30);
+  if (val == store.screensaverNpDuration) return;
+  saveValue(&store.screensaverNpDuration, val);
+}
 // Automatic DST: if TIMEZONE_POSIX is set (myoptions.h), override the fixed-offset TZ that
 // configTime() installs with a POSIX rule string. configTime() still starts SNTP; only TZ changes,
 // so the tzHour/tzMin offset is not applied twice (localtime() uses TZ only).
@@ -1415,6 +1431,7 @@ void Config::resetSystem(const char *val, uint8_t clientId){
     saveValue(&store.screensaverPlayingBlank, false);
     saveValue(&store.screensaverStyle, (uint8_t)0);
     saveValue(&store.screensaverGolStyle, (uint8_t)7);
+    saveValue(&store.screensaverNpDuration, (uint8_t)SCREENSAVER_NP_DURATION_DEFAULT);
     display.putRequest(NEWMODE, CLEAR); display.putRequest(NEWMODE, PLAYER);
     netserver.requestOnChange(GETSCREEN, clientId);
     return;
@@ -1489,6 +1506,7 @@ void Config::setDefaults() {
   store.alsLuxMax_x10 = 8000;
   store.screensaverStyle = 0;
   store.screensaverGolStyle = 7;
+  store.screensaverNpDuration = SCREENSAVER_NP_DURATION_DEFAULT;
   store.balance = 0;
   store.trebble = 0;
   store.middle = 0;

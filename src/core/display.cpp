@@ -28,6 +28,7 @@
 #include "bt_companion.h"
 #include "album_art.h"
 #include "../screensavers/screensaver.h"
+#include "../screensavers/ss_nowplaying.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 
@@ -1218,6 +1219,9 @@ void Display::loop() {
 
   _pager->loop();
   screensaver_tick();
+  if (config.isScreensaver && _mode == SCREENSAVER && !screensaver_isAnimated()) {
+    screensaver_np_drawClockBand();
+  }
 #if defined(BT_COMPANION_ENABLE) && (BT_COMPANION_ENABLE != 0)
   // BT mode: the logo is the only thing in the station-logo slot. Other widgets
   // (title/clock/footer redraws) can clear it, so re-blit it periodically.
@@ -1319,7 +1323,10 @@ void Display::loop() {
             if(_mode==INFO)     nextion.rssi();
           #endif*/
           break;
-        case NEWTITLE: _title(); break;
+        case NEWTITLE:
+          _title();
+          screensaver_np_onMetadata();
+          break;
         case DSPPOWER:
           // Panel power changes requested from other tasks run here (display task only).
           if (request.payload && _mode == SCREENBLANK) _swichMode(PLAYER);  // full redraw + wake

@@ -3,7 +3,7 @@
 #include "../core/options.h"
 #include "../core/config.h"
 #include "../core/display.h"
-#include "../core/lang.h"
+#include "../displays/tools/l10n.h"
 #include "../displays/dspcore.h"
 #include "screensaver.h"
 #include <string.h>

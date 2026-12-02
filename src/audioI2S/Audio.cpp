@@ -37,6 +37,19 @@ constexpr size_t m_samplesBuff48KSize = m_outbuffSize * 8; // SRmin: 6KHz -> SRm
 
 constexpr size_t AUDIO_STACK_SIZE = 3500;
 
+// Arduino-ESP32 3.3.x bug: NetworkManager::hostByName() returns the raw lwIP/getaddrinfo error
+// (e.g. -54) on failure, but NetworkClient[Secure]::connect(host, port) tests it with `!`, so a
+// failed lookup is treated as success and the client connects to an unset address (0.0.0.0) and
+// blocks loopTask for the full connect timeout (~18 s) - freezing buttons, encoder/volume and web.
+// Resolve first (the lwIP DNS cache makes the second lookup free) and fail fast when it fails.
+static bool audio_dnsOk(const char* host) {
+    if (!host || !*host) return false;
+    IPAddress ip;
+    if (WiFi.hostByName(host, ip) == 1) return true;
+    log_e("[audio] DNS lookup failed for '%s' - not connecting", host);
+    return false;
+}
+
 // static allocations for Audio task
 StaticTask_t __attribute__((unused)) xAudioTaskBuffer;
 #ifdef YORADIO_STREAM_DIAG
@@ -875,7 +888,7 @@ bool Audio::openai_speech(const String& api_key, const String& model, const Stri
 
     uint32_t t = millis();
     info(*this, evt_info, "Connect to: \"%s\"", host.get());
-    res = m_client->connect(host.get(), port, m_timeout_ms_ssl);
+    res = audio_dnsOk(host.get()) && m_client->connect(host.get(), port, m_timeout_ms_ssl);
     if (res) {
         uint32_t dt = millis() - t;
         m_lastHost.assign(host.get());
@@ -1056,7 +1069,7 @@ bool Audio::connecttohost(const char* host, const char* user, const char* pwd) {
     m_client->setTimeout(m_f_ssl ? m_timeout_ms_ssl : m_timeout_ms);
 
     info(*this, evt_info, "connect to: \"%s\" on port %d path \"/%s\"", hwoe.get(), port, path.get());
-    res = m_client->connect(hwoe.get(), port);
+    res = audio_dnsOk(hwoe.get()) && m_client->connect(hwoe.get(), port);
 
     m_expectedCodec = CODEC_NONE;
     m_expectedPlsFmt = FORMAT_NONE;
@@ -1181,7 +1194,7 @@ bool Audio::httpPrint(const char* host) {
         }
         if (f_equal) info(*this, evt_info, "The host has disconnected, reconnecting");
 
-        if (!m_client->connect(hwoe.get(), port)) {
+        if (!audio_dnsOk(hwoe.get()) || !m_client->connect(hwoe.get(), port)) {
             AUDIO_LOG_ERROR("connection lost %s", c_host.c_get());
             stopSong();
             return false;
@@ -1294,7 +1307,7 @@ bool Audio::httpRange(uint32_t seek, uint32_t length) {
         m_client = static_cast<NetworkClient*>(&client);
     }
 
-    if (!m_client->connect(hwoe.get(), port)) {
+    if (!audio_dnsOk(hwoe.get()) || !m_client->connect(hwoe.get(), port)) {
         AUDIO_LOG_ERROR("connection lost %s", c_host.c_get());
         stopSong();
         return false;
@@ -1391,7 +1404,7 @@ bool Audio::connecttospeech(const char* speech, const char* lang) {
 
     m_client = static_cast<NetworkClient*>(&client);
     info(*this, evt_info, "connect to \"%s\"", host);
-    if (!m_client->connect(host, 80)) {
+    if (!audio_dnsOk(host) || !m_client->connect(host, 80)) {
         AUDIO_LOG_ERROR("Connection failed");
         xSemaphoreGiveRecursive(mutex_playAudioData);
         return false;

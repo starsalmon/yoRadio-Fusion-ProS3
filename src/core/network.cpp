@@ -25,6 +25,21 @@
 #endif
 MyNetwork network;
 
+// Wi-Fi modem power save OFF, for real. Arduino-ESP32 3.3.6 WiFiGenericClass::setSleep() calls
+// esp_wifi_set_ps(_sleepEnabled) with the OLD cached mode and only then stores the new one, so the
+// first WiFi.setSleep(false) after STA start re-applies WIFI_PS_MIN_MODEM (the S3 default) and the
+// radio streams in modem sleep: ping 20-460 ms to a -40 dBm STA, bursty TCP ingress with multi-second
+// ~4 KB/s retransmit dips -> 320 kbps stutter while the buffer is short (after boot / reconnect).
+// Keep WiFi.setSleep(false) for the core's cached value, then set the driver directly and verify.
+static void wifiNoSleep(const char* tag) {
+  WiFi.setSleep(false);
+  const esp_err_t err = esp_wifi_set_ps(WIFI_PS_NONE);
+  wifi_ps_type_t ps = WIFI_PS_MIN_MODEM;
+  esp_wifi_get_ps(&ps);
+  Serial.printf("[wifi] %s: power save %s (set err=0x%x)\n", tag,
+                ps == WIFI_PS_NONE ? "OFF" : (ps == WIFI_PS_MIN_MODEM ? "MIN_MODEM" : "MAX_MODEM"), (unsigned)err);
+}
+
 static void printWifiDiag(const char* tag) {
   const wl_status_t st = WiFi.status();
   if (st != WL_CONNECTED) {
@@ -67,6 +82,7 @@ void MyNetwork::WiFiReconnected(WiFiEvent_t event, WiFiEventInfo_t info){
   #ifdef MQTT_ROOT_TOPIC
     connectToMqtt();
   #endif
+  wifiNoSleep("reconnected");
   printWifiDiag("reconnected");
 }
 
@@ -235,7 +251,7 @@ void MyNetwork::begin() {
 }
 
 void MyNetwork::setWifiParams(){
-  WiFi.setSleep(false);
+  wifiNoSleep("connected");
   WiFi.onEvent(WiFiReconnected, WiFiEvent_t::ARDUINO_EVENT_WIFI_STA_GOT_IP);
   WiFi.onEvent(WiFiLostConnection, WiFiEvent_t::ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
   //config.setTimeConf(); //??

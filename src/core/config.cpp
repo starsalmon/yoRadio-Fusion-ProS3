@@ -2,6 +2,7 @@
 #include "options.h"
 #include "config.h"
 #include "../screensavers/screensaver.h"
+#include "../screensavers/ss_nowplaying.h"
 #include "sdlock.h"
 #include <SPIFFS.h> /* ------------------myTheme webUI upload needed---------------*/ 
 #include "display.h"
@@ -1338,20 +1339,24 @@ void Config::cycleScreensaverMode() {
   bool nextOn = on;
   uint8_t nextStyle = style;
   const char *name = "Off";
+  int toastId = SS_TOAST_OFF;
 
 #if defined(BOARD_HAS_PSRAM) && DSP_MODEL == DSP_ILI9341
   if (!on) {
     nextOn = true;
     nextStyle = SS_CLOCK;
     name = "Clock";
+    toastId = SS_TOAST_CLOCK;
   } else if (style == SS_CLOCK) {
     nextOn = true;
     nextStyle = SS_GOL;
     name = "Game of Life";
+    toastId = SS_TOAST_GOL;
   } else if (style == SS_GOL) {
     nextOn = true;
     nextStyle = SS_FLUID;
     name = "Fluid";
+    toastId = SS_TOAST_FLUID;
   } else {
     nextOn = false;
     name = "Off";
@@ -1361,6 +1366,7 @@ void Config::cycleScreensaverMode() {
     nextOn = true;
     nextStyle = SS_CLOCK;
     name = "Clock";
+    toastId = SS_TOAST_CLOCK;
   } else {
     nextOn = false;
     name = "Off";
@@ -1381,6 +1387,7 @@ void Config::cycleScreensaverMode() {
   } else if (dm == SCREENSAVER || dm == SCREENBLANK) {
     display.putRequest(SSRESTART, 0);
   }
+  display.putRequest(SHOWTOAST, toastId);
 }
 // Automatic DST: if TIMEZONE_POSIX is set (myoptions.h), override the fixed-offset TZ that
 // configTime() installs with a POSIX rule string. configTime() still starts SNTP; only TZ changes,

@@ -20,6 +20,7 @@ class Page {
     bool removePage(Page* page);
     void setActive(bool act);
     bool isActive();
+    void redraw();
 };
 
 class Pager{

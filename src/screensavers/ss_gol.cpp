@@ -221,7 +221,8 @@ void ss_gol_end() {
 void ss_gol_tick() {
   if (!g_ok || !g_fb) return;
   const uint32_t now = millis();
-  if (g_lastMs && (uint32_t)(now - g_lastMs) < 80u) return;
+  if (g_lastMs && (uint32_t)(now - g_lastMs) < 80u &&
+      !screensaver_np_needsFrame() && !ss_toast_needsFrame()) return;
   g_lastMs = now;
 
   g_style = effectiveStyle();
@@ -231,10 +232,11 @@ void ss_gol_tick() {
   memcpy(g_history[g_histIdx], g_grid, (size_t)GW * GH / 8);
   g_histIdx = (g_histIdx + 1) % HISTORY;
   renderScaled();
-  if (screensaver_np_isActive()) {
+  {
     uint8_t m[32];
     memset(m, 0, sizeof(m));
     screensaver_np_paintFb(g_fb, dsp.width(), dsp.height(), m);
+    ss_toast_paintFb(g_fb, dsp.width(), dsp.height(), m);
   }
   blit();
 }

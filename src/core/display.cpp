@@ -1122,6 +1122,20 @@ void Display::_restartScreensaver() {
   }
 }
 
+void Display::_restoreAfterToast() {
+  const int bandH = ss_toast_bandHeight();
+  const int h = dsp.height();
+  const int w = dsp.width();
+  dsp.startWrite();
+  dsp.fillRect(0, h - bandH, w, bandH, config.theme.background);
+  dsp.endWrite();
+  if (_footer) _footer->redraw();
+  if (_vuwidget) _vuwidget->redraw();
+  if (_fullbitrate) _fullbitrate->redraw();
+  if (_bitrate) _bitrate->redraw();
+  if (_heapbar) _heapbar->redraw();
+}
+
 void Display::putRequest(displayRequestType_e type, int payload){
   if(displayQueue==NULL) return;
   requestParams_t request;
@@ -1258,10 +1272,18 @@ void Display::loop() {
 #endif
 #endif
 
+  ss_toast_tick();
   _pager->loop();
   screensaver_tick();
   if (config.isScreensaver && _mode == SCREENSAVER && !screensaver_isAnimated()) {
+    // Heal (fill black) before the song band so a just-expired toast cannot erase it.
+    if (!ss_toast_isActive()) ss_toast_drawPanel();
     screensaver_np_drawClockBand();
+    if (ss_toast_isActive()) ss_toast_drawPanel();
+  } else if (!config.isScreensaver &&
+             (_mode == PLAYER || _mode == VOL || _mode == STATIONS || _mode == NUMBERS)) {
+    if (ss_toast_isActive()) ss_toast_drawPanel();
+    else if (ss_toast_consumePlayerHeal()) _restoreAfterToast();
   }
 #if defined(BT_COMPANION_ENABLE) && (BT_COMPANION_ENABLE != 0)
   // BT mode: the logo is the only thing in the station-logo slot. Other widgets
@@ -1287,6 +1309,7 @@ void Display::loop() {
       switch (request.type){
         case NEWMODE: _swichMode((displayMode_e)request.payload); break;
         case SSRESTART: _restartScreensaver(); break;
+        case SHOWTOAST: ss_toast_show(request.payload); break;
         case CLOSEPLAYLIST: player.sendCommand({PR_PLAY, request.payload}); break;
         case CLOCK: 
           if(_mode==PLAYER || _mode==SCREENSAVER) _time(request.payload==1);

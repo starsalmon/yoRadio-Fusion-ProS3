@@ -23,6 +23,15 @@ void screensaver_np_healStrips(uint8_t*, int) {}
 void screensaver_np_paintFb(uint16_t*, int, int, uint8_t*) {}
 void screensaver_np_drawClockBand() {}
 void screensaver_np_tick() {}
+void ss_toast_show(int) {}
+void ss_toast_tick() {}
+bool ss_toast_isActive() { return false; }
+bool ss_toast_needsFrame() { return false; }
+int  ss_toast_bandHeight() { return 0; }
+void ss_toast_paintFb(uint16_t*, int, int, uint8_t*) {}
+void ss_toast_healStrips(uint8_t*, int) {}
+void ss_toast_drawPanel() {}
+bool ss_toast_consumePlayerHeal() { return false; }
 
 #else
 
@@ -172,6 +181,35 @@ static bool s_heal = false;
 static Lines s_lines;
 constexpr uint32_t kDebounceMs = 300;
 
+constexpr uint32_t kToastMs = 2000;
+static Lines s_toastLines;
+static uint32_t s_toastHideMs = 0;
+static uint8_t s_toastBandH = 0;
+static bool s_toastHeal = false;
+static bool s_toastPlayerHeal = false;
+
+static int toastBandHeight(const Lines& L) {
+  const GFXfont* fMain = yoScrollFont(2);
+  int h = kPadY * 2 + yoFontHeight(fMain);
+  return h < 24 ? 24 : h;
+}
+
+static const char* toastLabel(int mode) {
+  switch (mode) {
+    case SS_TOAST_CLOCK: return "Screensaver: Clock";
+    case SS_TOAST_GOL:   return "Screensaver: Game of Life";
+    case SS_TOAST_FLUID: return "Screensaver: Fluid";
+    default:             return "Screensaver: Off";
+  }
+}
+
+static bool toastCanDraw() {
+  if (!config.store.dspon || display.panelAsleep) return false;
+  const displayMode_e m = display.mode();
+  if (m == UPDATING || m == SLEEPING || m == SCREENBLANK) return false;
+  return true;
+}
+
 static bool eligible() {
   if (!config.isScreensaver) return false;
   if (display.mode() != SCREENSAVER) return false;
@@ -301,6 +339,83 @@ void screensaver_np_drawClockBand() {
   dsp.startWrite();
   paintBandAt(dsp, 0, h - bandH, w, bandH, s_lines);
   dsp.endWrite();
+}
+
+void ss_toast_show(int mode) {
+  memset(&s_toastLines, 0, sizeof(s_toastLines));
+  strlcpy(s_toastLines.song, toastLabel(mode), sizeof(s_toastLines.song));
+  s_toastBandH = (uint8_t)toastBandHeight(s_toastLines);
+  s_toastHideMs = millis() + kToastMs;
+  s_toastHeal = false;
+  s_toastPlayerHeal = false;
+}
+
+void ss_toast_tick() {
+  if (s_toastHideMs == 0) return;
+  if ((int32_t)(millis() - s_toastHideMs) >= 0) {
+    s_toastHideMs = 0;
+    s_toastHeal = true;
+    s_toastPlayerHeal = true;
+  }
+}
+
+bool ss_toast_isActive() {
+  if (s_toastHideMs == 0) return false;
+  return (int32_t)(millis() - s_toastHideMs) < 0;
+}
+
+bool ss_toast_needsFrame() { return ss_toast_isActive() || s_toastHeal; }
+
+int ss_toast_bandHeight() {
+  return s_toastBandH > 0 ? (int)s_toastBandH : 24;
+}
+
+void ss_toast_paintFb(uint16_t* fb, int w, int h, uint8_t* stripMask) {
+  if (!fb || !stripMask || !ss_toast_isActive()) return;
+  const int bandH = ss_toast_bandHeight();
+  const int y0 = h - bandH;
+  FbGfx gfx(fb, w, h);
+  paintBandAt(gfx, 0, y0, w, bandH, s_toastLines);
+  const int s0 = y0 / SS_BLIT_STRIP;
+  const int s1 = (h - 1) / SS_BLIT_STRIP;
+  const int strips = (h + SS_BLIT_STRIP - 1) / SS_BLIT_STRIP;
+  for (int s = s0; s <= s1 && s < strips; s++) stripMask[s] = 1;
+}
+
+void ss_toast_healStrips(uint8_t* stripMask, int stripCount) {
+  if (!s_toastHeal || !stripMask || stripCount <= 0) return;
+  const int h = dsp.height();
+  const int y0 = h - ss_toast_bandHeight();
+  const int s0 = y0 / SS_BLIT_STRIP;
+  const int s1 = (h - 1) / SS_BLIT_STRIP;
+  for (int s = s0; s <= s1 && s < stripCount; s++) stripMask[s] = 1;
+  s_toastHeal = false;
+}
+
+void ss_toast_drawPanel() {
+  if (!toastCanDraw()) return;
+  const int w = dsp.width();
+  const int h = dsp.height();
+  const int bandH = ss_toast_bandHeight();
+  if (!ss_toast_isActive()) {
+    if (s_toastHeal) {
+      dsp.startWrite();
+      dsp.fillRect(0, h - bandH, w, bandH, 0x0000);
+      dsp.endWrite();
+      s_toastHeal = false;
+    }
+    return;
+  }
+  dsp.startWrite();
+  paintBandAt(dsp, 0, h - bandH, w, bandH, s_toastLines);
+  dsp.endWrite();
+}
+
+bool ss_toast_consumePlayerHeal() {
+  if (!s_toastPlayerHeal) return false;
+  s_toastPlayerHeal = false;
+  s_toastHeal = false;
+  return true;
 }
 
 #endif  // DSP_LCD

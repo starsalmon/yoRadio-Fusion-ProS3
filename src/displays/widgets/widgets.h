@@ -40,6 +40,7 @@ class Widget{
     void lock(bool lck=true) { _locked = lck; if(_locked) _reset(); if(_locked && _active) _clear();  }
     void unlock() { _locked = false; }
     bool locked() { return _locked; }
+    void redraw() { if (_active && !_locked) _draw(); }
     void moveTo(MoveConfig mv){
       if(mv.width<0) return;
       _moved = true;

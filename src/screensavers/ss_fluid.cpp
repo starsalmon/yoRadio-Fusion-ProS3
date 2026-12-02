@@ -245,7 +245,7 @@ void ss_fluid_end() {
 
 void ss_fluid_tick() {
   if (!g_ok || !g_fb) return;
-  if (g_seq == g_drawnSeq && !screensaver_np_needsFrame()) return;
+  if (g_seq == g_drawnSeq && !screensaver_np_needsFrame() && !ss_toast_needsFrame()) return;
   portENTER_CRITICAL(&g_mux);
   memcpy(g_draw, g_pub, (size_t)g_gw * g_gh);
   g_drawnSeq = g_seq;
@@ -257,9 +257,11 @@ void ss_fluid_tick() {
   render(mask, strips);
   const int sw = dsp.width(), sh = dsp.height();
   screensaver_np_paintFb(g_fb, sw, sh, mask);
+  ss_toast_paintFb(g_fb, sw, sh, mask);
   int n = 0;
   for (int s = 0; s < strips; s++) { push[s] = mask[s] | g_prevMask[s]; n += push[s]; g_prevMask[s] = mask[s]; }
   screensaver_np_healStrips(push, strips);
+  ss_toast_healStrips(push, strips);
   const uint32_t t1 = micros();
   screensaver_blit(g_fb, push);
   const uint32_t t2 = micros();

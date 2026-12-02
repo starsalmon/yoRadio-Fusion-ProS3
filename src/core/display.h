@@ -114,6 +114,7 @@ class Display {
     void _apScreen();
     void _swichMode(displayMode_e newmode);
     void _restartScreensaver();
+    void _restoreAfterToast();
     void _drawPlaylist();
     void _volume();
     void _title();

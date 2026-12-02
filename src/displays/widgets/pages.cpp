@@ -102,4 +102,11 @@ bool Page::isActive() {
   return _active;
 }
 
+void Page::redraw() {
+  if (!_active) return;
+  for (const auto& w : _widgets) w->redraw();
+  for (const auto& p : _pages) p->redraw();
+}
+
+
 #endif // #if DSP_MODEL!=DSP_DUMMY

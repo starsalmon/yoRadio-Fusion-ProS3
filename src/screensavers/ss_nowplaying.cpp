@@ -31,7 +31,7 @@ bool ss_toast_needsFrame() { return false; }
 int  ss_toast_bandHeight() { return 0; }
 void ss_toast_paintFb(uint16_t*, int, int, uint8_t*) {}
 void ss_toast_healStrips(uint8_t*, int) {}
-void ss_toast_drawPanel() {}
+void ss_toast_drawPanel(bool) {}
 bool ss_toast_consumePlayerHeal() { return false; }
 
 #else
@@ -236,6 +236,7 @@ static uint32_t s_toastHideMs = 0;
 static uint8_t s_toastBandH = 0;
 static bool s_toastHeal = false;
 static bool s_toastPlayerHeal = false;
+static bool s_toastOnPlayer = false;   // band was pushed on the player page this showing
 
 static int toastBandHeight(const Lines& L) {
   const GFXfont* fMain = yoScrollFont(2);
@@ -395,6 +396,7 @@ void ss_toast_show(int mode) {
   s_toastHideMs = millis() + kToastMs;
   s_toastHeal = false;
   s_toastPlayerHeal = false;
+  s_toastOnPlayer = false;
 }
 
 void ss_toast_tick() {
@@ -402,7 +404,9 @@ void ss_toast_tick() {
   if ((int32_t)(millis() - s_toastHideMs) >= 0) {
     s_toastHideMs = 0;
     s_toastHeal = true;
-    s_toastPlayerHeal = true;
+    // Only the player page needs its footer restored, and only if the band was drawn there.
+    s_toastPlayerHeal = s_toastOnPlayer;
+    s_toastOnPlayer = false;
   }
 }
 
@@ -439,8 +443,9 @@ void ss_toast_healStrips(uint8_t* stripMask, int stripCount) {
   s_toastHeal = false;
 }
 
-void ss_toast_drawPanel() {
+void ss_toast_drawPanel(bool onPlayer) {
   if (!toastCanDraw()) return;
+  if (onPlayer && ss_toast_isActive()) s_toastOnPlayer = true;
   const int w = dsp.width();
   const int h = dsp.height();
   const int bandH = ss_toast_bandHeight();

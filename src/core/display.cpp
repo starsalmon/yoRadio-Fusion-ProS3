@@ -1280,7 +1280,7 @@ void Display::loop() {
     if (ss_toast_isActive()) ss_toast_drawPanel();
   } else if (!config.isScreensaver &&
              (_mode == PLAYER || _mode == VOL || _mode == STATIONS || _mode == NUMBERS)) {
-    if (ss_toast_isActive()) ss_toast_drawPanel();
+    if (ss_toast_isActive()) ss_toast_drawPanel(true);
     else if (ss_toast_consumePlayerHeal()) _restoreAfterToast();
   }
 #if defined(BT_COMPANION_ENABLE) && (BT_COMPANION_ENABLE != 0)

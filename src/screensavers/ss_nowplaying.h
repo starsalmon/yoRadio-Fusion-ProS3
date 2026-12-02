@@ -32,6 +32,6 @@ int  ss_toast_bandHeight();
 void ss_toast_paintFb(uint16_t* fb, int w, int h, uint8_t* stripMask);
 void ss_toast_healStrips(uint8_t* stripMask, int stripCount);
 // Clock saver or player page: draw (or erase) directly on the panel, bus-locked.
-void ss_toast_drawPanel();
+void ss_toast_drawPanel(bool onPlayer = false);
 // True once after the popup expires, for the player page to restore its footer.
 bool ss_toast_consumePlayerHeal();

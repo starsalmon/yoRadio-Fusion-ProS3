@@ -1081,6 +1081,47 @@ void Display::_drawNextStationNum(uint16_t num) {
   _nums->setText(num, "%d");
 }
 
+void Display::_restartScreensaver() {
+  // Called on the display task via SSRESTART. Re-enter the saver with the
+  // style that is in config now, without bouncing through the player page.
+  if (_mode != SCREENSAVER && _mode != SCREENBLANK) return;
+
+  auto _ssUnlockWidgets = [this]() {
+    if (!_ssWidgetsLocked) return;
+    _ssWidgetsLocked = false;
+    if (network.timeinfo.tm_year < 120) return;
+    if (_clock) _clock->unlock();
+    if (_date)  _date->unlock();
+  };
+
+  screensaver_leave();
+  _ssUnlockWidgets();
+  if (_mode == SCREENBLANK) {
+    // A visible style was chosen while the screen was blanked: wake and show it.
+    if (panelAsleep && config.store.dspon) config.setDspOn(true, false);
+    _mode = SCREENSAVER;
+  }
+  config.isScreensaver = true;
+  _pager->setPage(pages[PG_SCREENSAVER]);
+  _layoutChange(player.isRunning());
+  screensaver_enter(SCREENSAVER);
+  const bool anim = screensaver_isAnimated();
+  if (_clock && !anim) {
+    WidgetConfig ccfg = getclockConf();
+    _clock->moveTo({ccfg.left, ccfg.top, 0});
+    _clock->draw(true);
+  }
+  if (anim) {
+    if (_clock) _clock->lock(true);
+    if (_date)  _date->lock(true);
+    _ssWidgetsLocked = true;
+    dsp.fillScreen(0x0000);
+  } else if (_date) {
+    auto dc = getDateConf();
+    _date->moveTo({ dc.widget.left, dc.widget.top, (int16_t)dc.width });
+  }
+}
+
 void Display::putRequest(displayRequestType_e type, int payload){
   if(displayQueue==NULL) return;
   requestParams_t request;
@@ -1245,6 +1286,7 @@ void Display::loop() {
     if(pm_result)
       switch (request.type){
         case NEWMODE: _swichMode((displayMode_e)request.payload); break;
+        case SSRESTART: _restartScreensaver(); break;
         case CLOSEPLAYLIST: player.sendCommand({PR_PLAY, request.payload}); break;
         case CLOCK: 
           if(_mode==PLAYER || _mode==SCREENSAVER) _time(request.payload==1);

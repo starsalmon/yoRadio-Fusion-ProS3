@@ -73,7 +73,7 @@ constexpr uint8_t nrOfButtons = sizeof(button) / sizeof(button[0]);
 
 static TaskHandle_t s_controlsTaskHandle = nullptr;
 
-enum : uint8_t { CE_CLICK=1, CE_DBL=2, CE_LP_START=3, CE_LP_STOP=4, CE_LP_DURING=5 };
+enum : uint8_t { CE_CLICK=1, CE_DBL=2, CE_LP_START=3, CE_LP_STOP=4, CE_LP_DURING=5, CE_MULTI=6 };
 struct controls_evt_t { uint8_t type; int8_t id; };
 static QueueHandle_t s_controlsEvtQ = nullptr;
 // Set when a MODE button event is queued. Lets long blocking work in loop() (podcast
@@ -93,6 +93,7 @@ static inline void controlsEvtSend(uint8_t type, int id){
     switch (type) {
       case CE_CLICK:     onBtnClick(id); break;
       case CE_DBL:       onBtnDoubleClick(id); break;
+      case CE_MULTI:     onBtnMultiClick(id); break;
       case CE_LP_START:  onBtnLongPressStart(id); break;
       case CE_LP_STOP:   onBtnLongPressStop(id); break;
       case CE_LP_DURING: onBtnDuringLongPress(id); break;
@@ -105,7 +106,7 @@ static inline void controlsEvtSend(uint8_t type, int id){
   e.id = (int8_t)id;
   // New presses only (click, double, hold start); not the repeating DURING events of a
   // hold that may have started the mode switch itself.
-  if (id == EVT_BTNMODE && (type == CE_CLICK || type == CE_DBL || type == CE_LP_START)) s_modePressPending = true;
+  if (id == EVT_BTNMODE && (type == CE_CLICK || type == CE_DBL || type == CE_MULTI || type == CE_LP_START)) s_modePressPending = true;
   (void)xQueueSend(s_controlsEvtQ, &e, 0);
 }
 
@@ -166,6 +167,7 @@ void processControlsEvents(){
     switch (e.type) {
       case CE_CLICK:    onBtnClick((int)e.id); break;
       case CE_DBL:      onBtnDoubleClick((int)e.id); break;
+      case CE_MULTI:    onBtnMultiClick((int)e.id); break;
       case CE_LP_START: onBtnLongPressStart((int)e.id); break;
       case CE_LP_STOP:  onBtnLongPressStop((int)e.id); break;
       case CE_LP_DURING:onBtnDuringLongPress((int)e.id); break;
@@ -279,6 +281,15 @@ void initControls() {
     }, (void*)i);
     button[i].setClickTicks(BTN_CLICK_TICKS);
     button[i].setPressTicks(BTN_PRESS_TICKS);
+    if (i == EVT_BTNMODE) {
+      button[i].attachMultiClick([](void* p) {
+        // attachMultiClick also fires for 4+ clicks; only a triple cycles the saver.
+        if (button[EVT_BTNMODE].getNumberClicks() == 3) {
+          controlsEvtSend(CE_MULTI, EVT_BTNMODE);
+        }
+        (void)p;
+      }, (void*)i);
+    }
   }
 #endif
 #if (TS_MODEL!=TS_MODEL_UNDEFINED) && (DSP_MODEL!=DSP_DUMMY)
@@ -914,6 +925,11 @@ static void toggleAudioOutputFromUi(controlEvt_e srcBtn) {
   // Companion feature not compiled in: ignore output toggles.
   (void)srcBtn;
 #endif
+}
+
+void onBtnMultiClick(int id) {
+  if ((controlEvt_e)id != EVT_BTNMODE) return;
+  config.cycleScreensaverMode();
 }
 
 void onBtnDoubleClick(int id) {

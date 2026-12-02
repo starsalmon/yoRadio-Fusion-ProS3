@@ -497,6 +497,8 @@ class Config {
     void setScreensaverStyle(uint8_t val);
     void setScreensaverGolStyle(uint8_t val);
     void setScreensaverNpDuration(uint8_t val);
+    // Power/MODE triple-tap: off -> clock -> gol -> fluid -> off (persists like the web UI).
+    void cycleScreensaverMode();
     void setSntpOne(const char *val);
     void setShowweather(bool val);
     void setShowlogos(bool val);

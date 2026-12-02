@@ -113,6 +113,7 @@ class Display {
     void _time(bool redraw = false);
     void _apScreen();
     void _swichMode(displayMode_e newmode);
+    void _restartScreensaver();
     void _drawPlaylist();
     void _volume();
     void _title();

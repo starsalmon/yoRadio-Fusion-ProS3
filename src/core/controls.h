@@ -29,6 +29,7 @@ void controlsEvent(bool toRight, int8_t volDelta = 0);
 
 void onBtnClick(int id);
 void onBtnDoubleClick(int id);
+void onBtnMultiClick(int id);
 void onBtnDuringLongPress(int id);
 void onBtnLongPressStart(int id);
 void onBtnLongPressStop(int id);

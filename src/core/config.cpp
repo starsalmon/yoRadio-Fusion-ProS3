@@ -1326,6 +1326,62 @@ void Config::setScreensaverNpDuration(uint8_t val) {
   if (val == store.screensaverNpDuration) return;
   saveValue(&store.screensaverNpDuration, val);
 }
+
+// Triple-tap on the power/MODE button. "Off" disables both the idle and the
+// while-playing savers (timeouts, blank and the last style stay stored).
+// Clock / Game of Life / Fluid turn both savers on with that style. Order is
+// the one Cain asked for, not the style enum order (which is clock, fluid, gol).
+// Boards that cannot run the animated savers only cycle off <-> clock.
+void Config::cycleScreensaverMode() {
+  const bool on = store.screensaverEnabled || store.screensaverPlayingEnabled;
+  const uint8_t style = screensaver_styleClamp(store.screensaverStyle);
+  bool nextOn = on;
+  uint8_t nextStyle = style;
+  const char *name = "Off";
+
+#if defined(BOARD_HAS_PSRAM) && DSP_MODEL == DSP_ILI9341
+  if (!on) {
+    nextOn = true;
+    nextStyle = SS_CLOCK;
+    name = "Clock";
+  } else if (style == SS_CLOCK) {
+    nextOn = true;
+    nextStyle = SS_GOL;
+    name = "Game of Life";
+  } else if (style == SS_GOL) {
+    nextOn = true;
+    nextStyle = SS_FLUID;
+    name = "Fluid";
+  } else {
+    nextOn = false;
+    name = "Off";
+  }
+#else
+  if (!on) {
+    nextOn = true;
+    nextStyle = SS_CLOCK;
+    name = "Clock";
+  } else {
+    nextOn = false;
+    name = "Off";
+  }
+#endif
+
+  // One EEPROM commit for the three fields, same store members the web UI writes.
+  saveValue(&store.screensaverStyle, nextStyle, false);
+  saveValue(&store.screensaverEnabled, nextOn, false);
+  saveValue(&store.screensaverPlayingEnabled, nextOn, true);
+  netserver.requestOnChange(GETSCREEN, 0);
+  // MQTT / HA pick this up on the next mqttLoop() publish-on-change, same as a web UI edit.
+  Serial.printf("[SS] mode cycle -> %s\n", name);
+
+  const displayMode_e dm = display.mode();
+  if (!nextOn) {
+    if (dm == SCREENSAVER || dm == SCREENBLANK) display.putRequest(NEWMODE, PLAYER);
+  } else if (dm == SCREENSAVER || dm == SCREENBLANK) {
+    display.putRequest(SSRESTART, 0);
+  }
+}
 // Automatic DST: if TIMEZONE_POSIX is set (myoptions.h), override the fixed-offset TZ that
 // configTime() installs with a POSIX rule string. configTime() still starts SNTP; only TZ changes,
 // so the tzHour/tzMin offset is not applied twice (localtime() uses TZ only).

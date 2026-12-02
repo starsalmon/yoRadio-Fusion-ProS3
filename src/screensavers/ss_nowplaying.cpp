@@ -6,6 +6,7 @@
 #include "../displays/tools/l10n.h"
 #include "../displays/dspcore.h"
 #include "screensaver.h"
+#include "psram_alloc.h"
 #include <string.h>
 
 #if defined(BT_COMPANION_ENABLE) && (BT_COMPANION_ENABLE != 0)
@@ -172,6 +173,54 @@ static void paintBandAt(Adafruit_GFX& gfx, int x0, int y0, int bandW, int bandH,
   }
 }
 
+// Panel drawing for the clock saver / player page.
+// Adafruit_SPITFT's fillRect/drawPixel open their own SPI transaction, and the ESP32
+// SPI transaction lock is not recursive, so GFX text/fill calls must never run inside
+// dsp.startWrite()/endWrite() (that deadlocks DspTask while it holds the bus lock).
+// Render the band once into a PSRAM buffer and push it in one short transaction, the
+// same way screensaver_blit() pushes frames.
+struct BandCache {
+  uint16_t* buf = nullptr;
+  int w = 0, h = 0;
+  uint32_t lastPushMs = 0;
+  void release() { yo_psram_free(buf); buf = nullptr; w = h = 0; lastPushMs = 0; }
+  bool render(const Lines& L, int bandW, int bandH) {
+    release();
+    if (bandW <= 0 || bandH <= 0) return false;
+    buf = (uint16_t*)yo_psram_malloc((size_t)bandW * (size_t)bandH * sizeof(uint16_t));
+    if (!buf) return false;
+    w = bandW; h = bandH;
+    FbGfx gfx(buf, w, h);
+    paintBandAt(gfx, 0, 0, w, h, L);
+    return true;
+  }
+};
+
+constexpr uint32_t kPanelPushMs = 100;
+
+// Draw L as a bottom band on the panel. Re-pushed at most every kPanelPushMs so
+// widgets that repaint underneath (bouncing clock) cannot leave holes for long.
+static void pushBand(BandCache& c, const Lines& L, int bandH) {
+  const int w = dsp.width();
+  const int h = dsp.height();
+  const uint32_t now = millis();
+  if (c.buf && c.w == w && c.h == bandH && (uint32_t)(now - c.lastPushMs) < kPanelPushMs) return;
+  if (!c.buf || c.w != w || c.h != bandH) c.render(L, w, bandH);
+  c.lastPushMs = now;
+  if (c.buf) {
+    dsp.startWrite();
+    dsp.setAddrWindow(0, h - bandH, w, bandH);
+    dsp.writePixels(c.buf, (uint32_t)w * (uint32_t)bandH);
+    dsp.endWrite();
+  } else {
+    // No PSRAM: each GFX primitive takes the bus lock and its own transaction.
+    paintBandAt(dsp, 0, h - bandH, w, bandH, L);
+  }
+}
+
+static BandCache s_npCache;
+static BandCache s_toastCache;
+
 static char s_sig[192];
 static char s_pending[192];
 static uint32_t s_pendingAt = 0;
@@ -229,6 +278,7 @@ static void makeSignature(char* dst, size_t cap) {
 static void armOverlay() {
   if (!buildLines(s_lines)) return;
   s_bandH = (uint8_t)bandHeight(s_lines);
+  s_npCache.release();
   const uint32_t now = millis();
   s_hideMs = now + (uint32_t)config.store.screensaverNpDuration * 1000u;
   s_heal = false;
@@ -237,6 +287,7 @@ static void armOverlay() {
 }  // namespace
 
 void screensaver_np_reset() {
+  s_npCache.release();
   s_sig[0] = '\0';
   s_pending[0] = '\0';
   s_pendingAt = 0;
@@ -326,25 +377,21 @@ void screensaver_np_drawClockBand() {
     if (s_heal) {
       const int h = dsp.height();
       const int bandH = s_bandH > 0 ? s_bandH : 40;
-      dsp.startWrite();
-      dsp.fillRect(0, h - bandH, dsp.width(), bandH, 0x0000);
-      dsp.endWrite();
+      dsp.fillRect(0, h - bandH, dsp.width(), bandH, 0x0000);  // own transaction
       s_heal = false;
+      s_npCache.release();
     }
     return;
   }
-  const int w = dsp.width();
-  const int h = dsp.height();
   const int bandH = s_bandH > 0 ? s_bandH : bandHeight(s_lines);
-  dsp.startWrite();
-  paintBandAt(dsp, 0, h - bandH, w, bandH, s_lines);
-  dsp.endWrite();
+  pushBand(s_npCache, s_lines, bandH);
 }
 
 void ss_toast_show(int mode) {
   memset(&s_toastLines, 0, sizeof(s_toastLines));
   strlcpy(s_toastLines.song, toastLabel(mode), sizeof(s_toastLines.song));
   s_toastBandH = (uint8_t)toastBandHeight(s_toastLines);
+  s_toastCache.release();
   s_toastHideMs = millis() + kToastMs;
   s_toastHeal = false;
   s_toastPlayerHeal = false;
@@ -399,22 +446,20 @@ void ss_toast_drawPanel() {
   const int bandH = ss_toast_bandHeight();
   if (!ss_toast_isActive()) {
     if (s_toastHeal) {
-      dsp.startWrite();
-      dsp.fillRect(0, h - bandH, w, bandH, 0x0000);
-      dsp.endWrite();
+      dsp.fillRect(0, h - bandH, w, bandH, 0x0000);  // own transaction
       s_toastHeal = false;
+      s_toastCache.release();
     }
     return;
   }
-  dsp.startWrite();
-  paintBandAt(dsp, 0, h - bandH, w, bandH, s_toastLines);
-  dsp.endWrite();
+  pushBand(s_toastCache, s_toastLines, bandH);
 }
 
 bool ss_toast_consumePlayerHeal() {
   if (!s_toastPlayerHeal) return false;
   s_toastPlayerHeal = false;
   s_toastHeal = false;
+  s_toastCache.release();
   return true;
 }
 

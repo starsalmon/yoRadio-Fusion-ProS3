@@ -221,8 +221,7 @@ void ss_gol_end() {
 void ss_gol_tick() {
   if (!g_ok || !g_fb) return;
   const uint32_t now = millis();
-  if (g_lastMs && (uint32_t)(now - g_lastMs) < 80u &&
-      !screensaver_np_needsFrame() && !ss_toast_needsFrame()) return;
+  if (g_lastMs && (uint32_t)(now - g_lastMs) < 80u) return;
   g_lastMs = now;
 
   g_style = effectiveStyle();

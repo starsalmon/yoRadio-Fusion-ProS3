@@ -1126,9 +1126,7 @@ void Display::_restoreAfterToast() {
   const int bandH = ss_toast_bandHeight();
   const int h = dsp.height();
   const int w = dsp.width();
-  dsp.startWrite();
-  dsp.fillRect(0, h - bandH, w, bandH, config.theme.background);
-  dsp.endWrite();
+  dsp.fillRect(0, h - bandH, w, bandH, config.theme.background);  // takes its own transaction
   if (_footer) _footer->redraw();
   if (_vuwidget) _vuwidget->redraw();
   if (_fullbitrate) _fullbitrate->redraw();

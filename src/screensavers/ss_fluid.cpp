@@ -1,7 +1,7 @@
 // FLIP fluid screensaver — fluid2d core (MIT, embedded-fluid2d / Ten Minute Physics).
 //
-// Pipeline: a low-priority solver task on core 1 (audio task there is prio 4 and preempts it)
-// steps the sim at <= 30 Hz and publishes an 8-bit density grid. The display task (core 0)
+// Pipeline: a low-priority solver task on core 0 steps the sim at <= 30 Hz, with a duty cap so it
+// can never hog a core, and publishes an 8-bit density grid. The display task (core 0)
 // bilinear-upscales that grid to 2x2-pixel blocks with a smooth surface edge and pushes only
 // strips that have (or just had) water, in 16-row bus-lock-released strips.
 // Solver coordinates are y-up; the density grid is flipped to screen rows when published.
@@ -21,12 +21,22 @@
 
 #if defined(BOARD_HAS_PSRAM) && DSP_MODEL == DSP_ILI9341
 
+// Core 0, below the display task (2) and the Wi-Fi (23) / lwIP (18) tasks, which preempt it.
+// Not core 1: there it shares priority 1 with loopTask, which reads the web stream, and a step
+// takes ~250 ms of wall time, so it was always runnable and halved loopTask's share of core 1.
 #ifndef FLUID_SOLVER_CORE
-  #define FLUID_SOLVER_CORE 1
+  #define FLUID_SOLVER_CORE 0
 #endif
 #ifndef FLUID_SOLVER_PRIO
   #define FLUID_SOLVER_PRIO 1
 #endif
+// After each step the solver sleeps at least (100 - duty) / duty times as long as the step took,
+// so it uses at most this share of wall time even when a step overruns SIM_PERIOD_MS. Without
+// this, an overrun yielded only one tick, keeping the solver (and its PSRAM traffic) at ~100%.
+#ifndef FLUID_MAX_DUTY_PCT
+  #define FLUID_MAX_DUTY_PCT 50
+#endif
+static_assert(FLUID_MAX_DUTY_PCT >= 1 && FLUID_MAX_DUTY_PCT <= 100, "FLUID_MAX_DUTY_PCT must be 1..100");
 #ifndef FLUID_STATS_MS
   #define FLUID_STATS_MS 10000u
 #endif
@@ -128,12 +138,20 @@ void solverTask(void*) {
     g_solver.setGravity(gx * GRAVITY_G, gy * GRAVITY_G);
     const uint32_t t0 = micros();
     if (g_solver.step(SIM_DT) == fluid2d::Status::Ok) publish(tmp, pub);
-    st_stepUs += micros() - t0; st_steps++;
-    // Pace to the sim period; always yield at least one tick (loopTask/idle share core 1).
+    const uint32_t usedUs = micros() - t0;
+    st_stepUs += usedUs; st_steps++;
+    // Pace to the sim period, but always rest in proportion to the work done (duty cap), and at
+    // least one tick.
     const TickType_t now = xTaskGetTickCount();
     const TickType_t period = pdMS_TO_TICKS(SIM_PERIOD_MS);
-    if ((TickType_t)(now - last) < period) vTaskDelayUntil(&last, period);
-    else { vTaskDelay(1); last = xTaskGetTickCount(); }
+    const TickType_t elapsed = (TickType_t)(now - last);
+    TickType_t wait = elapsed < period ? period - elapsed : 0;
+    const uint64_t restUs = (uint64_t)usedUs * (100u - FLUID_MAX_DUTY_PCT) / FLUID_MAX_DUTY_PCT;
+    const TickType_t rest = pdMS_TO_TICKS((uint32_t)(restUs / 1000u));
+    if (wait < rest) wait = rest;
+    if (wait < 1) wait = 1;
+    vTaskDelay(wait);
+    last = xTaskGetTickCount();
   }
   xSemaphoreGive(g_done);
   vTaskDelete(nullptr);

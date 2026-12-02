@@ -52,7 +52,10 @@ Bluetooth RX uses the same title/artist sources as the player UI.
 ## RAM / PSRAM
 
 - Animated buffers allocate only when **entering** `SCREENSAVER` (not blank-off). Freed on wake to player UI.
-- Fluid: FLIP workspace (~tens of KB) + 320×240 RGB565 framebuffer in **PSRAM**.
+- Fluid: FLIP workspace (~123 KB) + 320×240 RGB565 framebuffer in **PSRAM**.
+- Fluid solver task: `fluidSim`, core 0, priority 1 (below DspTask and the Wi-Fi/lwIP tasks). It sleeps at least as long as
+  each step took (`FLUID_MAX_DUTY_PCT`, default 50), so it never runs flat out. On core 1 at full duty it starved the
+  web-stream reader (loopTask, also priority 1 on core 1): ingress fell to a few KB/s and the audio buffer underran.
 - GoL: bit grids + age + history + framebuffer in **PSRAM** (~160 KB while active).
 - One style at a time; leaving screensaver calls `screensaver_leave()`.
 
@@ -62,7 +65,8 @@ Uses `orient_gravityScreen()` — same MPU sample and H/V axis map as auto-rotat
 
 ## Testing notes
 
-- Tilt while fluid runs; pool should slosh. Audio keeps playing (simulation runs on DspTask only).
+- Tilt while fluid runs; pool should slosh. Audio keeps playing: the solver runs in `fluidSim` (core 0), rendering in DspTask.
+- Stream health with fluid on: watch `[SDIAG] fill=/rx=/underrun=` and the `[TS]` per-task CPU line (YORADIO_HANG_DIAG).
 - Wake with encoder/button as today; animated saver must not block player redraw.
 - If PSRAM init fails, style falls back to clock.
 - SPI: ~20 Hz (fluid) / ~12 Hz (GoL) full-frame blits; shared SD/TFT bus uses existing `startWrite` mutex.

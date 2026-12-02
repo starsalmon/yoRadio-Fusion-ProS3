@@ -9,7 +9,11 @@ Checks (after firmware.bin is made):
   1. Audio_IDF_MOD lwip is linked: function sizes in firmware.elf match the mod build
        netconn_alloc 0x78, tcp_recved 0x72, poll_tcp 0x69, tcp_rst_common 0x5f
      (stock 3.3.6 lwip: 0x77, 0x6f, 0x65, 0x62 -> ~1.5 s web-radio stalls).
-  2. If -DYORADIO_SD_DISKIO_FIX=1: the patched sd_diskio is linked (its CMD12 log strings
+  2. The shared Arduino libs were compiled for this env's PSRAM mode (see _check_psram_mode): the libs package
+     is shared by every env, and the hybrid-compile "matching" check only hashes custom_sdkconfig, so an OPI
+     board's build (e.g. Freenove FNK0104B) silently leaves OPI-PSRAM libs behind and the next QSPI ProS3 build
+     links them. That image hangs in early boot (PSRAM memtest, 9 s bootloader-WDT loop, no setup()).
+  3. If -DYORADIO_SD_DISKIO_FIX=1: the patched sd_diskio is linked (its CMD12 log strings
      "CMD12: card stayed busy" and "stop transmission failed" are in firmware.bin).
 On failure firmware.bin is renamed to firmware.bin.REJECTED and the build fails, so the bad
 image can't be flashed by accident. Set YORADIO_FW_GUARD=0 to bypass (not recommended).
@@ -128,6 +132,33 @@ def _tcp_alloc_wnd(elf):
     return None
 
 
+def _check_psram_mode(errors):
+    """The libs' sdkconfig records the PSRAM mode they were compiled with; it must match this env."""
+    cfg = os.path.expanduser("~/.platformio/packages/framework-arduinoespressif32-libs/sdkconfig")
+    if not os.path.isfile(cfg):
+        return
+    def opt(name):
+        try:
+            return str(env.GetProjectOption(name, "")).strip().lower()
+        except Exception:
+            return ""
+    want_oct = opt("board_build.psram_type") in ("opi", "oct") or "opi" in opt("board_build.arduino.memory_type").split("_")[-1:]
+    with open(cfg) as f:
+        txt = f.read()
+    have_oct = "\nCONFIG_SPIRAM_MODE_OCT=y" in txt
+    have_quad = "\nCONFIG_SPIRAM_MODE_QUAD=y" in txt
+    if want_oct and not have_oct:
+        errors.append("psram: this env uses OPI PSRAM but the shared Arduino libs were compiled for QSPI; move "
+                      "~/.platformio/packages/framework-arduinoespressif32-libs aside and rebuild")
+    elif not want_oct and not have_quad:
+        errors.append("psram: this env uses QSPI PSRAM but the shared Arduino libs were compiled for OPI "
+                      "(another env's hybrid compile left them); move ~/.platformio/packages/"
+                      "framework-arduinoespressif32-libs aside and rebuild. An image with the wrong PSRAM mode "
+                      "hangs at boot before setup() (9 s bootloader WDT loop)")
+    else:
+        print(f"[fw-guard] psram: libs compiled for {'OPI' if want_oct else 'QSPI'} PSRAM, matches env (OK)")
+
+
 def _guard(target, source, env):
     if os.environ.get("YORADIO_FW_GUARD", "1") == "0":
         print("[fw-guard] BYPASSED (YORADIO_FW_GUARD=0)")
@@ -163,6 +194,8 @@ def _guard(target, source, env):
             errors.append(f"lwip: tcp_alloc receive window {wnd} != {want['tcp_wnd']:#x}")
         if not errors:
             print(f"[fw-guard] lwip: Audio_IDF_MOD variant {variant} linked, tcp window {wnd:#x} (OK)")
+
+    _check_psram_mode(errors)
 
     if _flag_on("YORADIO_SD_DISKIO_FIX"):
         with open(binf, "rb") as f:

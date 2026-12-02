@@ -263,6 +263,12 @@ The connection tables are located here https://github.com/e2002/yoradio#connecti
 #ifndef BTN_PRESS_TICKS
   #define BTN_PRESS_TICKS    500
 #endif
+#ifndef MODE_BUTTON_SLEEP_MS
+  // MODE long-press to deep sleep. Vendored OneButton exposes setPressTicks()
+  // (milliseconds), not setPressMs(). Raised so a slow tap is not a sleep.
+  // Encoder long-press stays at BTN_PRESS_TICKS.
+  #define MODE_BUTTON_SLEEP_MS    2000
+#endif
 
 /*        TOUCH SCREEN            */
 #define TS_MODEL_UNDEFINED      0

@@ -282,6 +282,9 @@ void initControls() {
     button[i].setClickTicks(BTN_CLICK_TICKS);
     button[i].setPressTicks(BTN_PRESS_TICKS);
     if (i == EVT_BTNMODE) {
+      // setPressTicks is this OneButton's millisecond setter (there is no setPressMs).
+      // Apply the longer hold only to MODE so encoder long-press is unchanged.
+      button[i].setPressTicks(MODE_BUTTON_SLEEP_MS);
       button[i].attachMultiClick([](void* p) {
         // attachMultiClick also fires for 4+ clicks; only a triple cycles the saver.
         if (button[EVT_BTNMODE].getNumberClicks() == 3) {

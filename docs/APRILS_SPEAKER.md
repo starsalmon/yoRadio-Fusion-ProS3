@@ -189,6 +189,7 @@ the panel is lying flat. Auto-rotate never writes `flipscreen`.
 - Home Assistant: select "Screen Auto-Rotate", switch "Screen Rotation Lock", sensor "Screen Rotation".
 - HTTP: `/set?rotmode=N`, `/set?rotlock=0|1`.
 - No MPU found -> feature off quietly (logged `[ORIENT]`).
+- Axis map (board header, measured at rest X=+0.09 Y=+0.00 Z=+0.95 g; IMU sits flat, 1 g on Z): `ORIENT_H_AXIS 1` (sensor Y), `ORIENT_V_AXIS 2` (sensor Z), `ORIENT_N_AXIS 0` (sensor X). V=Z keeps Fluid on the screen bottom and keeps auto-rotate's `atan2(H, V)` off the near-zero axis, so the rest pose is a stable ~0° (quarter 0) and the flat gate (`|N| > 0.8 g` or plane `< 0.5 g`) does not trip. If left/right tilt runs the water the wrong way, set `ORIENT_INVERT_X 1`.
 - Bench calibration (board header, no code): `ORIENT_AXIS_SWAP`, `ORIENT_INVERT_X`, `ORIENT_INVERT_Y` fix
   the mount; `ORIENT_QUARTER_DIR` (+1/-1) flips the 90 deg direction if the screen turns the wrong way.
 - `ORIENT_QUARTER_OFFSET 2`: the speaker's normal resting pose is IMU quarter 0, but that view needed a
@@ -201,7 +202,7 @@ the panel is lying flat. Auto-rotate never writes `flipscreen`.
 panel. Both savers render into a PSRAM RGB565 frame and push 16-row strips through the generic
 `dsp.setAddrWindow` + `writePixels` path, so the ST7789 per-rotation GRAM offsets (80/0) apply in all four
 rotations. Game of Life is a 60x60 grid at 4 px (80x60 on the ProS3). Fluid uses a square 3x3 world, 34x34 grid
-(~6.7 px cells, ~1240 particles) with the same world scale as the ProS3 (80 px/unit); it runs on core 0 priority 1
+(~6.7 px cells, 360 particles, ~30% of the earlier 1240 fill; height 0.25, width 0.88) with the same world scale as the ProS3 (80 px/unit); it runs on core 0 priority 1
 and draws on the display task (one frame buffer, no nested `startWrite`). Gravity comes from the MPU (SDA 8 /
 SCL 9) in the displayed frame, including the web flip; without an MPU it points down the screen. The
 quarter-turn (1 and 3) gravity mapping is unverified on this board.

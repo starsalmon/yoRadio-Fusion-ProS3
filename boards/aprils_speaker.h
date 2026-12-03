@@ -77,15 +77,16 @@
 #define ORIENT_WIRE          Wire
 #define ORIENT_ALL_FOUR      1
 #define ORIENT_REMAP_BUTTONS 1
-/* Measured at the upright rest pose (Fluid/auto-rotate diag, [ORIENT] raw log): X=+0.09 Y=+0.00 Z=+0.95 g,
- * i.e. gravity is on the sensor Z axis (the MPU board lies flat, screen vertical). So Z is the screen's
- * vertical (V, +Z up), X the horizontal (H), Y the screen normal (N) -- the same map as the ProS3 radio.
- * The old default (H=X, V=Y, N=Z) saw "flat" (|Z|>0.8) in this pose, so auto-rotate never ran and the
- * Fluid gravity had no vertical component. If tilting the right edge down makes the water run LEFT, set
+/* Measured at the upright rest pose ([ORIENT] raw log): X=+0.09 Y=+0.00 Z=+0.95 g.
+ * The IMU sits flat (1 g on sensor Z, screen vertical). V stays Z so Fluid settles to the screen
+ * bottom and atan2(H, V) is stable (V is the ~1 g axis, not the near-zero one). Cain: X and Y
+ * needed to be swapped vs the first map (H=X, N=Y) — H is sensor Y, N is sensor X. At rest that
+ * is H≈0, V≈+0.95, N≈+0.09, so the flat gate (|N|>0.8 g or plane < 0.5 g) does not trip and the
+ * tilt angle is ~0° (quarter 0). If tilting the right edge down makes the water run LEFT, set
  * ORIENT_INVERT_X 1 (nothing else needs to change). */
-#define ORIENT_H_AXIS        0
-#define ORIENT_V_AXIS        2
-#define ORIENT_N_AXIS        1
+#define ORIENT_H_AXIS        1   /* sensor Y */
+#define ORIENT_V_AXIS        2   /* sensor Z */
+#define ORIENT_N_AXIS        0   /* sensor X */
 #define ORIENT_AXIS_SWAP     0
 #define ORIENT_INVERT_X      0
 #define ORIENT_INVERT_Y      0
@@ -98,6 +99,12 @@
 #define ORIENT_QUARTER_OFFSET 2
 /* Screensaver (Fluid) gravity also follows the web "flip screen" half turn (DspCore::flip adds it). */
 #define ORIENT_GRAVITY_FOLLOWS_FLIP 1
+/* Fluid: ~30% of the previous water (1240 → 360 particles) so the solver has less work.
+ * Width stays 0.88; height 0.25 yields 40x9 = 360 on the 34x34 grid (packing margins mean
+ * 0.30 * 0.62 would under-fill to 240). Fallback 30x30 is 35x8 = 280. */
+#define FLUID_INITIAL_FILL_HEIGHT 0.25f
+#define FLUID_MAX_PARTICLES 400u
+#define FLUID_FALLBACK_MAX_PARTICLES 320u
 /*****************************************/
 /* Display + SD on the FeatherS3's default SPI (SCK 36 / MOSI 35 / MISO 37, variant defaults), the
  * same shared-bus path as the ProS3 (SPI.begin() in sdpark_boot, no DSP_HSPI / SPI2). */

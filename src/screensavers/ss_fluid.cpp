@@ -77,12 +77,16 @@ fluid2d::Config makeConfig() {
   fluid2d::Config c;
   if (g_square) {
     // Grid must keep square padded cells: (gw+2):(gh+2) == 1:1 -> 34x34 (~6.7 px cells, same cell
-    // size as the 320x240 grid). Initial fill is 1240 particles.
+    // size as the 320x240 grid). Initial fill is 1240 particles (April: 360, see FLUID_*).
     c.simulation_width = 3.0f;
     c.simulation_height = 3.0f;
     c.grid_width = 34;
     c.grid_height = 34;
+#if defined(FLUID_MAX_PARTICLES)
+    c.max_particles = FLUID_MAX_PARTICLES;
+#else
     c.max_particles = 1280;
+#endif
   } else {
   // Grid must keep square padded cells: (gw+2):(gh+2) == 4:3 -> 46x34 (~7 px cells).
   c.simulation_width = 4.0f;
@@ -92,7 +96,11 @@ fluid2d::Config makeConfig() {
   c.max_particles = 1700;            // initial fill is 1674
   }
   c.initial_fill_width = 0.88f;
+#if defined(FLUID_INITIAL_FILL_HEIGHT)
+  c.initial_fill_height = FLUID_INITIAL_FILL_HEIGHT;
+#else
   c.initial_fill_height = 0.62f;
+#endif
   c.pressure_iterations = 8;
   c.particle_push_iterations = 1;
   c.flip_ratio = 0.88f;
@@ -101,7 +109,14 @@ fluid2d::Config makeConfig() {
 }
 fluid2d::Config fallbackConfig() {  // smaller, same aspect (4:3: 38x28 / 1100 particles; 1:1: 30x30 / 945)
   fluid2d::Config c = makeConfig();
-  if (g_square) { c.grid_width = 30; c.grid_height = 30; c.max_particles = 960; }
+  if (g_square) {
+    c.grid_width = 30; c.grid_height = 30;
+#if defined(FLUID_FALLBACK_MAX_PARTICLES)
+    c.max_particles = FLUID_FALLBACK_MAX_PARTICLES;
+#else
+    c.max_particles = 960;
+#endif
+  }
   else          { c.grid_width = 38; c.grid_height = 28; c.max_particles = 1120; }
   return c;
 }

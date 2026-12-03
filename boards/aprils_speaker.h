@@ -11,10 +11,12 @@
  * Header pad 13 is LDO2 3V3 out, NOT GPIO13. GPIO13 is still the onboard blue LED (not broken out).
  * Onboard only: IO4 ALS, IO34 VBUS, IO39 LDO2 EN, IO40 RGB, IO41 antenna switch (LOW=onboard,
  * HIGH=u.FL; leave alone), USB 19/20, straps 45/46. IO2 is the MAX17048 INT line, not a VBAT ADC.
- * IO15/IO16 are on the vertical STEMMA QT (LDO2) only. Strapping on the header: IO0 (BOOT) and IO3.
- * Every non-strap header GPIO is already assigned, so AMP_EN has no default header pin
- * (set -DAMP_EN_PIN=<gpio> when one is freed). Flash 16 MB QSPI, PSRAM 8 MB QSPI — same as
- * PlatformIO board um_feathers3 (no um_feathers3d board exists yet).
+ * IO15/IO16 are on the vertical STEMMA QT (LDO2) only. Strapping on the header: IO0 (BOOT) and IO3
+ * (AMP_EN). The 5 V boost stays on (not GPIO-driven). AMP_EN is GPIO3 (HAT pin 22). Node EN is not
+ * wired; the Node is powered only from 3V3_2 (LDO2, GPIO39) so a power-cycle is the reset.
+ * BT wake (was GPIO7) is unused. GPIO41 RF switch is driven HIGH for the u.FL antenna when
+ * APRIL_USE_EXTERNAL_ANTENNA is 1. Flash 16 MB QSPI, PSRAM 8 MB QSPI — same as PlatformIO board
+ * um_feathers3 (no um_feathers3d board exists yet).
  */
 #ifndef boards_aprils_speaker_h
 #define boards_aprils_speaker_h
@@ -25,9 +27,17 @@
 #define CLOCK_TTS_LANGUAGE "en"
 
 /******************************************/
-/* FeatherS3 LDO2 (3V3_2): IO39 HIGH enables it; it also powers the onboard RGB LED and shuts down in
- * deep sleep. yoradio_user.cpp enables it at boot (ARDUINO_FEATHERS3) and then holds SD/TFT CS high. */
+/* FeatherS3 LDO2 (3V3_2): IO39 HIGH enables it; it powers the onboard RGB LED, the vertical STEMMA
+ * QT 3V3, and (April) the Node. It is enabled as early as the constructor / nodeflash_boot, stays
+ * HIGH while the Feather is awake, and is driven LOW in doSleep / doSleepW (Node unpowered).
+ * yoradio_user.cpp also enables it and then holds SD/TFT CS high. */
 #define LDO2_ENABLE   39
+/* Infineon BGS12WN6 RF switch (onboard, not a header pin): LOW = chip antenna, HIGH = u.FL.
+ * Driven HIGH as early as the static constructor, before WiFi init. Set to 0 to use the chip ant. */
+#define RF_SWITCH     41
+#ifndef APRIL_USE_EXTERNAL_ANTENNA
+  #define APRIL_USE_EXTERNAL_ANTENNA 1
+#endif
 /******************************************/
 /* Battery: FeatherS3[D] has a MAX17048 fuel gauge on I2C1 (SDA 8 / SCL 9, same bus as the MPU),
  * ALRT/INT on GPIO2 (not a VBAT ADC divider — that was the original FeatherS3 only). 5 V presence
@@ -125,9 +135,9 @@
 #define BT_COMPANION_UART_BAUD 115200
 #define BT_COMPANION_UART_TX   43   /* -> Node RX2 GPIO16 */
 #define BT_COMPANION_UART_RX   44   /* <- Node TX2 GPIO17 */
-#define BT_COMPANION_WAKE_PIN  7    /* -> Node WAKE GPIO33 (EXT0, active high) */
-#define BT_COMPANION_NODE_EN_PIN   16  /* -> Node EN (reset), open-drain, active low */
-#define BT_COMPANION_NODE_BOOT_PIN 15  /* -> Node IO0 (boot), open-drain, low = download mode */
+#define BT_COMPANION_WAKE_PIN  255  /* GPIO7 freed: Node is power-gated by LDO2, no EXT0 wake */
+#define BT_COMPANION_NODE_EN_PIN   255 /* EN is not connected; reset = LDO2 (3V3_2) power-cycle */
+#define BT_COMPANION_NODE_BOOT_PIN 15  /* -> Node IO0 (boot), open-drain, low = download; vertical STEMMA */
 #define BT_COMPANION_WAKE_PULSE_MS 600
 #define BT_RX_VOL_GAIN_PCT 100
 #define BT_COMPANION_SINK_NAME "HiFi-IIS"
@@ -155,37 +165,32 @@
 
 /********************************************/
 #define BIAMP_ENABLE 0          /* software DSP bi-amp — off (hardware bi-amp via L/R amp) */
-/* 5 V boost enable (Pololu has no EN pin; Cain switches it with a MOSFET or similar).
- * Active HIGH = boost on, LOW = shutdown. Tie the pin to GND with 1k so it stays off at reset
- * (GPIO is an input until the early constructor drives it LOW). Override with -DBOOST_EN_PIN=<gpio>,
- * or 255 to disable. GPIO3 is a JTAG-source strap, but only if that eFuse is set (UM default is not);
- * this pin previously carried MPU SDA. Not 8/9 (MPU), 43/44 (UART), or USB/strapping 0/19/20/45/46. */
+/* 5 V boost (Pololu / MOSFET): the panel needs 5 V, so the boost stays on and is not GPIO-driven.
+ * Override with -DBOOST_EN_PIN=<gpio> only if a shutdown pin is wired later. */
 #ifndef BOOST_EN_PIN
-  #define BOOST_EN_PIN 3
+  #define BOOST_EN_PIN 255
 #endif
 #ifndef BOOST_EN_ON
   #define BOOST_EN_ON  HIGH
 #endif
-/* Pirate Audio 3W amp / DAC enable: HAT pin 22 (BCM25). Pimoroni: "must be driven high to enable
- * the DAC." Active HIGH (AMP_EN_ON). The MAX98357A SD_MODE pin has an internal pulldown, so the
- * amp stays off if the line floats at reset. Sequencing: boost on, wait AMP_EN_AFTER_BOOST_MS,
- * then amp on; amp off first when shutting down.
- *
- * GPIO13 is NOT on the FeatherS3 header (Cain is right; it is the onboard blue LED only; header
- * pad 13 is LDO2 3V3). There is no free non-strapping GPIO on the main headers: the only unused
- * header GPIO is IO0 (BOOT strap, pulled high for normal flash boot). An active-HIGH AMP_EN on
- * IO0 would leave the amp on at reset, and a pulldown on IO0 would force download mode. Do not
- * use 2/4/13/34/39/40 (onboard only) or 15/16 (vertical STEMMA, already Node IO0/EN).
- * Leave this at 255 until a header pin is freed, then override with -DAMP_EN_PIN=<gpio>.
- * -DAMP_EN_ON=LOW if the wiring is inverted. */
+/* Pirate Audio 3W amp / DAC enable: HAT pin 22 (BCM25) on Feather GPIO3 (header, JTAG-source strap
+ * only if that eFuse is set; UM default is not). Pimoroni: "must be driven high to enable the DAC."
+ * Active HIGH (AMP_EN_ON). The MAX98357A SD_MODE pin has an internal pulldown; a 1k pulldown to GND
+ * on AMP_EN is fine and keeps the amp off at reset until the early constructor drives GPIO3 LOW.
+ * Sequencing: amp on only after I2S clocks are running (setOutputPins(true) after connect, plus
+ * AMP_EN_AFTER_I2S_MS); amp off before I2S is stopped; also off before deep sleep.
+ * GPIO13 is NOT a header pin (onboard LED only). Not 8/9 (MPU), 43/44 (UART), or 0/19/20/45/46. */
 #ifndef AMP_EN_PIN
-  #define AMP_EN_PIN 255
+  #define AMP_EN_PIN 3
 #endif
 #ifndef AMP_EN_ON
   #define AMP_EN_ON  HIGH
 #endif
+#ifndef AMP_EN_AFTER_I2S_MS
+  #define AMP_EN_AFTER_I2S_MS  50
+#endif
 #ifndef AMP_EN_AFTER_BOOST_MS
-  #define AMP_EN_AFTER_BOOST_MS  80
+  #define AMP_EN_AFTER_BOOST_MS  AMP_EN_AFTER_I2S_MS
 #endif
 /* GPIO44 is UART RX only. Do not reuse the old single MUTE/boost pin. */
 #define MUTE_PIN  255

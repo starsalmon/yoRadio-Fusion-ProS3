@@ -630,9 +630,13 @@ static void audioRailsApply(bool on, bool sequential) {
   }
 
   if (on) {
-    boostprobe_beforeOn();
+    if (boostPin != 255) boostprobe_beforeOn();
     audioRailsWritePin(boostPin, true, BOOST_EN_ON);
-    if (sequential && ampPin != 255) audioRailsDelayMs(AMP_EN_AFTER_BOOST_MS);
+    if (sequential && ampPin != 255) {
+      // Boost present: wait after the rail comes up. Boost unused (April): I2S is already
+      // clocking when setOutputPins(true) runs; a short settle before SD_MODE avoids a pop.
+      audioRailsDelayMs((boostPin != 255) ? AMP_EN_AFTER_BOOST_MS : AMP_EN_AFTER_I2S_MS);
+    }
     audioRailsWritePin(ampPin, true, AMP_EN_ON);
   } else {
     audioRailsWritePin(ampPin, false, AMP_EN_ON);
@@ -684,6 +688,10 @@ void Player::setOutputPins(bool isPlaying) {
     wantOn = true;
   } else if (_speakerForceMuted) {
     wantOn = false;
+  } else if (AMP_EN_PIN != 255 && audioRailsBoostPin() == 255) {
+    // April: no boost pin; amp follows play (on after I2S starts, off before stopSong).
+    // ProS3 keeps the "armed" 5V rail so start/stop edges do not glitch the shared SPI bus.
+    wantOn = isPlaying;
   } else {
     if (isPlaying) s_ampArmed = true;          // first playback => I2S running: arm
     wantOn = s_ampArmed;

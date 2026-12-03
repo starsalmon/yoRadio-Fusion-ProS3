@@ -2482,6 +2482,7 @@ void Config::doSleep() {
     delay(3);
 #endif
     // If peripherals (TFT/DAC/etc) are powered from an AUX rail, turn it off.
+    // April: this also cuts 3V3_2 to the Node (and the onboard NeoPixel).
 #ifdef LDO2_ENABLE
     #if LDO2_ENABLE != 255
       pinMode(LDO2_ENABLE, OUTPUT);
@@ -2539,6 +2540,7 @@ void Config::doSleepW() {
     neostatusArmForDeepSleep();
 #endif
     // If peripherals (TFT/DAC/etc) are powered from an AUX rail, turn it off.
+    // April: this also cuts 3V3_2 to the Node (and the onboard NeoPixel).
 #ifdef LDO2_ENABLE
     #if LDO2_ENABLE != 255
       pinMode(LDO2_ENABLE, OUTPUT);

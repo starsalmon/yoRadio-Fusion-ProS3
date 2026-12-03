@@ -370,6 +370,9 @@ The connection tables are located here https://github.com/e2002/yoradio#connecti
 #ifndef AMP_EN_AFTER_BOOST_MS
   #define AMP_EN_AFTER_BOOST_MS  80
 #endif
+#ifndef AMP_EN_AFTER_I2S_MS
+  #define AMP_EN_AFTER_I2S_MS  AMP_EN_AFTER_BOOST_MS
+#endif
 #ifndef BOOST_OFF_AFTER_AMP_MS
   #define BOOST_OFF_AFTER_AMP_MS  20
 #endif

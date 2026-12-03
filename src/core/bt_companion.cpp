@@ -3,6 +3,7 @@
 #include "options.h"
 #include "display.h"
 #include "config.h"
+#include "ldo2ctrl.h"
 
 #if defined(BT_COMPANION_ENABLE) && (BT_COMPANION_ENABLE != 0)
 
@@ -28,6 +29,14 @@
 #endif
 #ifndef BT_COMPANION_WAKE_PULSE_MS
 #define BT_COMPANION_WAKE_PULSE_MS 80
+#endif
+// April: Node EN and wake are unwired; the Node is powered from Feather LDO2 (3V3_2).
+// It cold-boots when LDO2 comes on and is cut when the Feather deep-sleeps. Do not send
+// SLEEP (no way to EXT0-wake it). A fresh boot is an LDO2 power-cycle.
+#if defined(YORADIO_BOARD_APRILS_SPEAKER) && defined(LDO2_ENABLE) && (LDO2_ENABLE != 255)
+#define BTC_NODE_POWER_GATED 1
+#else
+#define BTC_NODE_POWER_GATED 0
 #endif
 #ifndef BT_COMPANION_SINK_NAME
 #define BT_COMPANION_SINK_NAME "HiFi-IIS"
@@ -117,6 +126,8 @@ static bool s_rxExitCompleteFlag = false;
 
 static void sendLine(const char *s);
 static void wakePulse();
+static void companionPowerCycle();
+static void sendSleepLine();
 
 static void rxHandoverAdvance() {
   const uint32_t now = millis();
@@ -124,6 +135,14 @@ static void rxHandoverAdvance() {
     case RxHandoverStep::None:
       break;
     case RxHandoverStep::ResetSleepWait:
+#if BTC_NODE_POWER_GATED
+      // Should usually be skipped (rxResetHiGrow power-cycles and jumps to EnterWake).
+      companionPowerCycle();
+      s_rxHgFresh = true;
+      s_pingTries = 0;
+      s_rxStep = RxHandoverStep::EnterWake;
+      s_rxStepAtMs = millis();
+#else
       if ((uint32_t)(now - s_rxStepAtMs) >= 1800u) {
         s_rxHgFresh = true;     // it is booting from deep sleep now
         s_pingTries = 0;
@@ -131,6 +150,7 @@ static void rxHandoverAdvance() {
         s_rxStep = RxHandoverStep::EnterWake;
         s_rxStepAtMs = millis();
       }
+#endif
       break;
     case RxHandoverStep::EnterWake:
       if ((uint32_t)(now - s_rxStepAtMs) >= 250u) {
@@ -148,6 +168,10 @@ static void rxHandoverAdvance() {
           // A SLEEP sent just before entry can race the first wake pulse (HiGrow still
           // shutting down). Re-pulse wake every other retry; harmless while it's awake.
           if ((s_pingTries & 1u) == 0u) wakePulse();
+#if BTC_NODE_POWER_GATED
+          // No EXT0 wire: one LDO2 cycle mid-retry if it still hasn't answered.
+          if (s_pingTries == 4) companionPowerCycle();
+#endif
           sendLine("PING");
           s_rxStepAtMs = now;
           break;
@@ -234,7 +258,7 @@ static void rxHandoverAdvance() {
     case RxHandoverStep::ExitModeTx:
       if (s_gotBusReleased) {
         s_gotBusReleased = false;
-        sendLine("SLEEP");
+        sendSleepLine();
         s_rxActive = false;
         s_rxMuted = false;
         s_rxMasterAtMs = 0;
@@ -247,7 +271,7 @@ static void rxHandoverAdvance() {
         display.putRequest(DRAWVOL);
       } else if ((uint32_t)(now - s_rxStepAtMs) >= 4000u) {
         Serial.println("[BT2] RX exit: BUS_HIGROW_RELEASED timeout");
-        sendLine("SLEEP");
+        sendSleepLine();
         s_rxActive = false;
         s_rxMuted = false;
         s_rxMasterAtMs = 0;
@@ -467,6 +491,22 @@ static void wakePulse() {
   digitalWrite(BT_COMPANION_WAKE_PIN, LOW);
 }
 
+static void companionPowerCycle() {
+#if BTC_NODE_POWER_GATED
+  Serial.println("[BTC] Node power-cycle (LDO2 3V3_2)");
+  ldo2_powerCycle(150, 400);
+#endif
+}
+
+static void sendSleepLine() {
+#if BTC_NODE_POWER_GATED
+  // No EXT0 wake wire: SLEEP would stick the Node until the next LDO2 cycle.
+  // Leave it running while the Feather is awake; doSleep cuts 3V3_2.
+#else
+  sendLine("SLEEP");
+#endif
+}
+
 static void sendLine(const char *s) {
   if (!s) return;
   if (strcmp(s, "STATUS") != 0) {
@@ -486,7 +526,7 @@ void btcompanion_forceSleep() {
   // Don't change s_enabled here; caller may be about to enable immediately after boot.
   sendLine("DISCONNECT");
   delay(80);
-  sendLine("SLEEP");
+  sendSleepLine();
 }
 
 static bool waitForUartContains(const char *needle, uint32_t timeoutMs) {
@@ -519,11 +559,14 @@ void btcompanion_init() {
   Serial.println("##[BOOT]#\tBT companion: compiled in, DISABLED (BT_COMPANION_PINS_TODO: UART/wake pins not confirmed)");
   return;
 #endif
-  // Wake pin held low by default.
+  // Wake pin held low by default (unused on April; Node is LDO2-gated).
   if (BT_COMPANION_WAKE_PIN != 255) {
     pinMode(BT_COMPANION_WAKE_PIN, OUTPUT);
     digitalWrite(BT_COMPANION_WAKE_PIN, LOW);
   }
+#if BTC_NODE_POWER_GATED
+  ldo2_initOn();
+#endif
 
   s_btUart.begin(BT_COMPANION_UART_BAUD, SERIAL_8N1, BT_COMPANION_UART_RX, BT_COMPANION_UART_TX);
   delay(30);
@@ -670,10 +713,10 @@ void btcompanion_setEnabled(bool enable) {
   } else {
     s_link = BtCompanionLinkState::OFF;
     display.putRequest(DRAWVOL);
-    // Best-effort clean disconnect then sleep.
+    // Best-effort clean disconnect then sleep (no-op SLEEP when the Node is LDO2-gated).
     sendLine("DISCONNECT");
     delay(150);
-    sendLine("SLEEP");
+    sendSleepLine();
   }
 }
 
@@ -692,8 +735,12 @@ void btcompanion_pump() {
 }
 
 static void rxResetHiGrow(const char *why) {
+#if BTC_NODE_POWER_GATED
+  Serial.printf("[BT2] Node reset (LDO2 cycle): %s\n", why ? why : "");
+#else
   Serial.printf("[BT2] HiGrow reset (SLEEP + wake): %s\n", why ? why : "");
   sendLine("SLEEP");
+#endif
   s_rxMasterAtMs = 0;              // amp off while the bus floats
   s_rxConn = -1;
   s_rxAudio = -1;
@@ -703,7 +750,14 @@ static void rxResetHiGrow(const char *why) {
   s_rxDropAtMs = 0;
   s_rxLastResetMs = millis() | 1u;
   s_rxLink = BtCompanionLinkState::SEARCHING;
+#if BTC_NODE_POWER_GATED
+  companionPowerCycle();
+  s_rxHgFresh = true;
+  s_pingTries = 0;
+  s_rxStep = RxHandoverStep::EnterWake;
+#else
   s_rxStep = RxHandoverStep::ResetSleepWait;
+#endif
   s_rxStepAtMs = millis();
   display.putRequest(DRAWVOL);
   display.putRequest(NEWSTATION);

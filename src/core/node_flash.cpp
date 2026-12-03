@@ -7,29 +7,47 @@
 // S3 restart.
 #include "node_flash.h"
 #include "options.h"
+#include "ldo2ctrl.h"
 #include <Arduino.h>
 #include "esp_attr.h"
 #include "esp_log.h"
 #include "esp_task_wdt.h"
 
-#if defined(BT_COMPANION_NODE_EN_PIN) && defined(BT_COMPANION_NODE_BOOT_PIN) && \
-    (BT_COMPANION_NODE_EN_PIN != 255) && (BT_COMPANION_NODE_BOOT_PIN != 255)
+// BOOT (IO0) is required. Reset is either a dedicated EN pin or an LDO2 (3V3_2) power-cycle.
+#if defined(BT_COMPANION_NODE_BOOT_PIN) && (BT_COMPANION_NODE_BOOT_PIN != 255) && \
+    ((defined(BT_COMPANION_NODE_EN_PIN) && (BT_COMPANION_NODE_EN_PIN != 255)) || \
+     (defined(LDO2_ENABLE) && (LDO2_ENABLE != 255)))
 
 static RTC_NOINIT_ATTR uint32_t s_nodeflashMagic;
 static constexpr uint32_t kReq = 0x4E464C31;     // "NFL1": enter bridge on next boot
 static constexpr uint32_t kActive = 0x4E464C41;  // bridge was running (S3 reset mid-session)
 
+#if defined(BT_COMPANION_NODE_EN_PIN) && (BT_COMPANION_NODE_EN_PIN != 255)
+static constexpr int kNodeEnPin = BT_COMPANION_NODE_EN_PIN;
+#else
+static constexpr int kNodeEnPin = 255;
+#endif
+
 // EN and IO0 are open-drain: driven LOW or released (Node pull-ups keep them high).
 static void nodeLine(int pin, bool low) {
+  if (pin == 255 || pin < 0) return;
   if (low) { pinMode(pin, OUTPUT); digitalWrite(pin, LOW); }
   else pinMode(pin, INPUT);
 }
+
+// Reset the Node: hold IO0 low for download mode, then pulse EN if wired, otherwise
+// cycle LDO2 (April: Node is powered only from 3V3_2). IO0 is sampled just after power/EN rises.
 static void nodeReset(bool download) {
+  ldo2_initOn();
   nodeLine(BT_COMPANION_NODE_BOOT_PIN, download);
-  nodeLine(BT_COMPANION_NODE_EN_PIN, true);
-  delay(100);
-  nodeLine(BT_COMPANION_NODE_EN_PIN, false);
-  delay(download ? 300 : 50);                  // IO0 sampled a few ms after EN rises
+  if (kNodeEnPin != 255) {
+    nodeLine(kNodeEnPin, true);
+    delay(100);
+    nodeLine(kNodeEnPin, false);
+  } else {
+    ldo2_powerCycle(150, download ? 300 : 80);
+  }
+  delay(download ? 300 : 50);
   nodeLine(BT_COMPANION_NODE_BOOT_PIN, false);
 }
 
@@ -128,7 +146,8 @@ static void runBridge() {
 }
 
 void nodeflash_boot() {
-  nodeLine(BT_COMPANION_NODE_EN_PIN, false);
+  ldo2_initOn();                               // Node (if on 3V3_2) starts booting as early as we can
+  if (kNodeEnPin != 255) nodeLine(kNodeEnPin, false);
   nodeLine(BT_COMPANION_NODE_BOOT_PIN, false);
   const uint32_t m = s_nodeflashMagic;
   if (m == kReq) {

@@ -22,6 +22,9 @@ void yoradio_on_setup() {
 #if defined(PROS3_USE_EXTERNAL_ANTENNA)
     Serial.printf("PROS3_USE_EXTERNAL_ANTENNA=%d\n", (int)PROS3_USE_EXTERNAL_ANTENNA);
 #endif
+#if defined(APRIL_USE_EXTERNAL_ANTENNA)
+    Serial.printf("APRIL_USE_EXTERNAL_ANTENNA=%d\n", (int)APRIL_USE_EXTERNAL_ANTENNA);
+#endif
 #if defined(BUILTIN_NEOPIXEL_PIN)
     Serial.printf("BUILTIN_NEOPIXEL_PIN=%d\n", (int)BUILTIN_NEOPIXEL_PIN);
 #endif
@@ -71,10 +74,12 @@ void yoradio_on_setup() {
         Serial.println(">>> LDO2 (3V3_AUX) enabled! <<<");
       #endif
 
-      #if defined(RF_SWITCH) && (RF_SWITCH != 255) && defined(PROS3_USE_EXTERNAL_ANTENNA) && (PROS3_USE_EXTERNAL_ANTENNA)
+      #if defined(RF_SWITCH) && (RF_SWITCH != 255) && \
+          ((defined(PROS3_USE_EXTERNAL_ANTENNA) && (PROS3_USE_EXTERNAL_ANTENNA)) || \
+           (defined(APRIL_USE_EXTERNAL_ANTENNA) && (APRIL_USE_EXTERNAL_ANTENNA)))
         pinMode(RF_SWITCH, OUTPUT);
-        digitalWrite(RF_SWITCH, HIGH); // external antenna
-        Serial.println(">>> External antenna enabled! <<<");
+        digitalWrite(RF_SWITCH, HIGH); // u.FL / external antenna (GPIO41 on FeatherS3[D])
+        Serial.printf(">>> External antenna enabled (RF_SWITCH GPIO%d HIGH)! <<<\n", (int)RF_SWITCH);
       #endif
     #endif
 

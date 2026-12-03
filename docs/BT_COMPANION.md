@@ -18,9 +18,10 @@ Radio side: `src/core/bt_companion.cpp` (`BT_COMPANION_*` in the board header). 
 |--------|-------|-------------------------------|------------------------------|---------------------------------------|
 | UART radio TX -> companion RX | 43 | 39 (~1k series) | 43 | 16 |
 | UART radio RX <- companion TX | 44 | 13 (~1k series) | 44 | 17 |
-| Wake (EXT0, active high) | 38 | 38 | 7 | 33 |
-| Companion EN (open-drain reset) | — | — | 16 | EN |
-| Companion IO0 (open-drain boot) | — | — | 15 | IO0 |
+| Wake (EXT0, active high) | 38 | 38 | unused (was 7; Node is LDO2-gated) | 33 (unused on April) |
+| Companion EN (open-drain reset) | — | — | unused (EN not wired) | EN (not wired) |
+| Companion 3V3 | — | — | 3V3_2 (LDO2, GPIO39) — power-cycle is reset | 3V3 |
+| Companion IO0 (open-drain boot) | — | — | 15 (vertical STEMMA; used with LDO2 cycle for nodeflash) | IO0 |
 | I2S BCK | 41 | 17 | 17 | 26 |
 | I2S LRCK / WS | 42 | 23 | 18 | 25 |
 | I2S data (radio DOUT / companion DIN, also its DOUT in RX) | 40 | 19 | 14 | 22 |

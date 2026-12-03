@@ -201,7 +201,7 @@ the panel is lying flat. Auto-rotate never writes `flipscreen`.
 `SS_ANIMATED_ENABLED` (`src/screensavers/ss_caps.h`) is on for PSRAM boards with an ILI9341 or ST7789_240
 panel. Both savers render into a PSRAM RGB565 frame and push 16-row strips through the generic
 `dsp.setAddrWindow` + `writePixels` path, so the ST7789 per-rotation GRAM offsets (80/0) apply in all four
-rotations. Game of Life is a 60x60 grid at 4 px (80x60 on the ProS3). Fluid uses a square 3x3 world, 34x34 grid
+rotations. Game of Life uses a panel-sized grid (240x240 on April, 320x240 on the ProS3) with the desk-toy render modes — 1:1, 2x zoom and 4x zoom — picked at random on start and auto-reseed; dirty-strip pushes keep the SPI bus short. Fluid uses a square 3x3 world, 34x34 grid
 (~6.7 px cells, 760 particles, ~60% of the original 1240 fill; height 0.41, width 0.88) with the same world scale as the ProS3 (80 px/unit); it runs on core 0 priority 1
 and draws on the display task (one frame buffer, no nested `startWrite`). Gravity comes from the MPU (SDA 8 /
 SCL 9) in the displayed frame, including the web flip; without an MPU it points down the screen. The

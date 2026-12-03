@@ -11,6 +11,8 @@ void screensaver_np_onMetadata();
 bool screensaver_np_isActive();
 // True while the band is visible or the next frame must erase it (fluid partial blit).
 bool screensaver_np_needsFrame();
+// Height (px) of the band while it is shown or being erased; 0 if none.
+int  screensaver_np_bandHeight();
 // After overlay ends, fluid should OR these strip bits for one blit to repaint without ghosting.
 void screensaver_np_healStrips(uint8_t* stripMask, int stripCount);
 // Composite a bottom band into an RGB565 frame and mark affected blit strips dirty.

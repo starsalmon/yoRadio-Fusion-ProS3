@@ -17,6 +17,22 @@ void ss_gol_tick();
 
 static uint8_t s_active = SS_CLOCK;
 
+// The animated savers push whole frames; the TFT shares the SD bus so it normally runs at the
+// conservative TFT_SPI_FREQ. A board may opt in to a faster clock just while a saver is on screen
+// (the SD uses its own SPISettings per transaction). Restored on leave.
+#if SS_ANIMATED_ENABLED && defined(APRIL_SS_SPI_HZ) && defined(TFT_SPI_FREQ)
+static bool s_spiFast = false;
+static void ssSpiFast(bool fast) {
+  if (fast == s_spiFast) return;
+  s_spiFast = fast;
+  dsp.startWrite();                      // bus lock + transaction: no other task reads the settings meanwhile
+  dsp.setSPISpeed(fast ? (uint32_t)APRIL_SS_SPI_HZ : (uint32_t)TFT_SPI_FREQ);
+  dsp.endWrite();
+}
+#else
+static void ssSpiFast(bool) {}
+#endif
+
 uint8_t screensaver_styleClamp(uint8_t v) {
   if (v >= SS__COUNT) return SS_CLOCK;
   return v;
@@ -52,12 +68,14 @@ void screensaver_enter(displayMode_e mode) {
       s_active = SS_CLOCK;
       break;
   }
+  if (s_active != SS_CLOCK) ssSpiFast(true);
 #endif
 }
 
 void screensaver_leave() {
   ss_fluid_end();
   ss_gol_end();
+  ssSpiFast(false);
   screensaver_np_reset();
   s_active = SS_CLOCK;
 }

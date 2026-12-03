@@ -15,6 +15,14 @@ Licensed under the MIT License. See examples/esp32/LICENSE for the full text.
 #include <limits>
 #include <new>
 
+#if FLUID_PROFILE
+  #include <esp_timer.h>
+  static uint32_t s_profUs[8];
+  #define PROF(i, call) do { const int64_t t0_ = esp_timer_get_time(); call; s_profUs[i] += (uint32_t)(esp_timer_get_time() - t0_); } while (0)
+#else
+  #define PROF(i, call) call
+#endif
+
 namespace fluid2d {
 namespace {
 
@@ -908,16 +916,16 @@ Status FluidSolver::step(float dt) {
         return Status::InvalidTimeStep;
     }
     SolverState* solver = state(state_);
-    integrateParticles(solver, dt);
-    pushParticlesApart(solver);
-    handleParticleCollisions(solver);
-    transferVelocities(solver, true);
-    updateParticleDensity(solver);
+    PROF(0, integrateParticles(solver, dt));
+    PROF(1, pushParticlesApart(solver));
+    PROF(2, handleParticleCollisions(solver));
+    PROF(3, transferVelocities(solver, true));
+    PROF(4, updateParticleDensity(solver));
     if (solver->particle_rest_density == 0.0f) {
         solver->particle_rest_density = calculateRestDensity(solver);
     }
-    solveIncompressibility(solver, dt);
-    transferVelocities(solver, false);
+    PROF(5, solveIncompressibility(solver, dt));
+    PROF(6, transferVelocities(solver, false));
     return Status::Ok;
 }
 
@@ -952,5 +960,13 @@ GridView FluidSolver::densityGrid() const {
     }
     return view;
 }
+
+#if FLUID_PROFILE
+// Per-phase microseconds since the last call (0 integrate, 1 push apart, 2 collide, 3 particles->grid,
+// 4 density, 5 pressure solve, 6 grid->particles).
+void profileTake(uint32_t out[8]) {
+    for (int i = 0; i < 8; ++i) { out[i] = s_profUs[i]; s_profUs[i] = 0; }
+}
+#endif
 
 }  // namespace fluid2d

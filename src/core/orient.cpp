@@ -59,6 +59,10 @@
   #define ORIENT_I2C_HZ 100000
 #endif
 
+#ifndef ORIENT_RAW_LOG
+  #define ORIENT_RAW_LOG 0   // change-triggered raw-accel serial log (read-only diag); April enables it
+#endif
+
 static const uint32_t POLL_MS = 200, HOLD_MS = 1000, MIN_GAP_MS = 2000, PLAYER_SETTLE_MS = 1000;
 static const float FLAT_G = 0.8f, MIN_PLANE_G = 0.5f, HYST_DEG = 17.5f;
 
@@ -91,11 +95,17 @@ bool orient_gravityScreen(float* gx, float* gy) {
   // +ax = toward +H. Return gravity in the *displayed* frame, y-up: the panel frame turned by the
   // applied auto-rotation, so "down" stays physically down after a 180 flip.
   float x = -ax, y = -ay;
+#if ORIENT_QUARTER_OFFSET != 0
+  // ORIENT_QUARTER_OFFSET compensates how the panel is mounted relative to the sensor (the upright
+  // rest pose is raw quarter 0 but the content needs +offset to look upright). It is not a rotation of
+  // the water relative to the screen content, so gravity uses the raw applied quarter only.
+  uint8_t gq = (uint8_t)(s_quarter & 3);
+#else
+  uint8_t gq = (uint8_t)(orient_quarter() & 3);
+#endif
 #if defined(ORIENT_GRAVITY_FOLLOWS_FLIP) && ORIENT_GRAVITY_FOLLOWS_FLIP
   // Web "flip screen" adds a half turn in DspCore::flip() on top of the auto-rotate quarter.
-  const uint8_t gq = (uint8_t)((orient_quarter() + (config.store.flipscreen ? 2 : 0)) & 3);
-#else
-  const uint8_t gq = (uint8_t)(orient_quarter() & 3);
+  if (config.store.flipscreen) gq = (uint8_t)((gq + 2) & 3);
 #endif
   switch (gq) {
     case 2: x = -x; y = -y; break;
@@ -181,6 +191,20 @@ static void orientTask(void*){
 #endif
 #if ORIENT_INVERT_Y
     ay = -ay;
+#endif
+#if ORIENT_RAW_LOG
+    {  // read-only diag: raw sensor-axis g (X,Y,Z), mapped H/V/N, tilt angle and quarters.
+       // Printed when any axis moves > 0.12 g (max 1/s) or every 5 s.
+      static uint32_t lastLog = 0; static float lg[3] = {9,9,9};
+      const uint32_t nowMs = millis();
+      const bool moved = fabsf(g[0]-lg[0]) > 0.12f || fabsf(g[1]-lg[1]) > 0.12f || fabsf(g[2]-lg[2]) > 0.12f;
+      if((moved && nowMs - lastLog >= 1000) || nowMs - lastLog >= 5000){
+        lastLog = nowMs; lg[0] = g[0]; lg[1] = g[1]; lg[2] = g[2];
+        float ang = atan2f(ax, ay) * 57.29578f; if(ang < 0) ang += 360.0f;
+        Serial.printf("[ORIENT] raw X=%+.2f Y=%+.2f Z=%+.2f g | H=%+.2f V=%+.2f N=%+.2f | angle=%.0f quarter=%u display=%u\n",
+                      g[0], g[1], g[2], ax, ay, az, ang, (unsigned)s_quarter, (unsigned)orient_quarter());
+      }
+    }
 #endif
     cur = s_quarter;
     if(s_mode == 0){ if(cur != 0) s_want = 0; cand = 0xFF; continue; }

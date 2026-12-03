@@ -77,9 +77,19 @@
 #define ORIENT_WIRE          Wire
 #define ORIENT_ALL_FOUR      1
 #define ORIENT_REMAP_BUTTONS 1
+/* Measured at the upright rest pose (Fluid/auto-rotate diag, [ORIENT] raw log): X=+0.09 Y=+0.00 Z=+0.95 g,
+ * i.e. gravity is on the sensor Z axis (the MPU board lies flat, screen vertical). So Z is the screen's
+ * vertical (V, +Z up), X the horizontal (H), Y the screen normal (N) -- the same map as the ProS3 radio.
+ * The old default (H=X, V=Y, N=Z) saw "flat" (|Z|>0.8) in this pose, so auto-rotate never ran and the
+ * Fluid gravity had no vertical component. If tilting the right edge down makes the water run LEFT, set
+ * ORIENT_INVERT_X 1 (nothing else needs to change). */
+#define ORIENT_H_AXIS        0
+#define ORIENT_V_AXIS        2
+#define ORIENT_N_AXIS        1
 #define ORIENT_AXIS_SWAP     0
 #define ORIENT_INVERT_X      0
 #define ORIENT_INVERT_Y      0
+#define ORIENT_RAW_LOG       1   /* serial: raw accel + angle when it moves (or every 5 s) */
 #define ORIENT_QUARTER_DIR   1
 /* Resting pose is IMU quarter 0 (and is used even before/without a detected MPU).
  * Cain: that pose is the default orientation but the screen needed a 180° flip.
@@ -91,6 +101,7 @@
 /*****************************************/
 /* Display + SD on the FeatherS3's default SPI (SCK 36 / MOSI 35 / MISO 37, variant defaults), the
  * same shared-bus path as the ProS3 (SPI.begin() in sdpark_boot, no DSP_HSPI / SPI2). */
+#define APRIL_SS_SPI_HZ 40000000UL  /* TFT clock only while Game of Life / Fluid is on screen (halves the full-frame push); remove to stay at 20 MHz */
 #define TFT_SPI_FREQ 20000000UL  /* shared with SD; 20 MHz is the conservative shared-bus rate (ProS3 bench-proven) */
 /* TFT_COL_OFFSET / TFT_ROW_OFFSET are intentionally not defined: 240x240 uses 80/0. */
 

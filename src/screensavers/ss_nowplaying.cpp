@@ -20,6 +20,7 @@ void screensaver_np_onEnter() {}
 void screensaver_np_onMetadata() {}
 bool screensaver_np_isActive() { return false; }
 bool screensaver_np_needsFrame() { return false; }
+int  screensaver_np_bandHeight() { return 0; }
 void screensaver_np_healStrips(uint8_t*, int) {}
 void screensaver_np_paintFb(uint16_t*, int, int, uint8_t*) {}
 void screensaver_np_drawClockBand() {}
@@ -334,6 +335,8 @@ bool screensaver_np_isActive() {
 }
 
 bool screensaver_np_needsFrame() { return screensaver_np_isActive() || s_heal; }
+
+int screensaver_np_bandHeight() { return s_bandH > 0 ? (int)s_bandH : bandHeight(s_lines); }
 
 void screensaver_np_tick() {
   if (s_pending[0] && (int32_t)(millis() - s_pendingAt) >= (int32_t)kDebounceMs) {

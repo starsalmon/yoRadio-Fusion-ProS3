@@ -9,6 +9,10 @@ Licensed under the MIT License. See examples/esp32/LICENSE for the full text.
 #ifndef FLUID2D_FLUID_SOLVER_H_
 #define FLUID2D_FLUID_SOLVER_H_
 
+// Per-phase step timing (see profileTake): 7 esp_timer reads per step (~us), printed in the [FLUID] stats.
+#ifndef FLUID_PROFILE
+  #define FLUID_PROFILE 1
+#endif
 #include <cstddef>
 #include <cstdint>
 
@@ -90,6 +94,10 @@ public:
 private:
     void* state_;
 };
+
+#if FLUID_PROFILE
+void profileTake(std::uint32_t out[8]);
+#endif
 
 }  // namespace fluid2d
 

@@ -281,6 +281,19 @@ void initControls() {
     }, (void*)i);
     button[i].setClickTicks(BTN_CLICK_TICKS);
     button[i].setPressTicks(BTN_PRESS_TICKS);
+#if defined(ORIENT_REMAP_BUTTONS) && ORIENT_REMAP_BUTTONS
+    // Auto-rotating panel (April's speaker): the MODE role moves between the four physical buttons
+    // with the screen, and any button can be a hold-to-repeat volume/scroll key. So keep the normal
+    // hold time on all of them (MODE deep sleep is disabled there anyway) and let a triple-tap on
+    // whichever physical button currently holds the MODE role cycle the screensaver.
+    button[i].attachMultiClick([](void* p) {
+      const int pi = (int)p;
+      if (button[pi].getNumberClicks() == 3) {
+        const int role = orient_remapButton(pi);
+        if (role == EVT_BTNMODE) controlsEvtSend(CE_MULTI, EVT_BTNMODE);
+      }
+    }, (void*)i);
+#else
     if (i == EVT_BTNMODE) {
       // setPressTicks is this OneButton's millisecond setter (there is no setPressMs).
       // Apply the longer hold only to MODE so encoder long-press is unchanged.
@@ -293,6 +306,7 @@ void initControls() {
         (void)p;
       }, (void*)i);
     }
+#endif
   }
 #endif
 #if (TS_MODEL!=TS_MODEL_UNDEFINED) && (DSP_MODEL!=DSP_DUMMY)

@@ -138,11 +138,16 @@
 
 /********************************************/
 #define BIAMP_ENABLE 0          /* software DSP bi-amp — off (hardware bi-amp via L/R amp) */
-/* AMP_EN: FeatherS3 GPIO44 -> HAT pin 22 (BCM25, Pimoroni: amp enable, 3.3 V logic, active high).
- * Same amp/boost-enable logic as the ProS3 (MUTE_PIN): low when stopped / deep sleep, high while
- * playing and during BT receive. Cain may drive a MOSFET from it instead. GPIO44 is an input at
- * reset (no ROM log on it, unlike 43), so the amp stays off until the firmware enables it. */
-#define AMP_EN_PIN 44
+/* AMP_EN = the 5 V / amp enable: FeatherS3 GPIO44 (HIGH = on). It goes to HAT pin 22 (BCM25, Pimoroni:
+ * amp enable, 3.3 V logic) and/or the gate of the MOSFET that switches the Pololu 5 V boost converter.
+ * Same logic as the ProS3 boost enable (MUTE_PIN): LOW at reset, while stopped, on BT handover and
+ * before deep sleep (held low through sleep); HIGH once playback has started and while the BT
+ * companion is feeding I2S. GPIO44 is an input at reset (no ROM log on it, unlike 43), so with a
+ * gate pull-down on the MOSFET the 5 V stays off until the firmware enables it.
+ * Override the pin with -DAMP_EN_PIN=<gpio>, or 255 to disable. Not a strapping (0,3,45,46) or USB (19,20) pin. */
+#ifndef AMP_EN_PIN
+  #define AMP_EN_PIN 44
+#endif
 #define MUTE_PIN  AMP_EN_PIN
 #define MUTE_VAL  LOW
 /********************************************/
@@ -178,7 +183,9 @@
 #ifndef MQTT_QUIET_LOGS
   #define MQTT_QUIET_LOGS 1
 #endif
-/* MQTT enabled via mqttoptions.h (MQTT_ROOT_TOPIC) */
+/* MQTT: broker/credentials come from the shared, gitignored mqttoptions.h; April's speaker uses its own
+ * root topic so it never shares state/command topics with the radio. */
+#define BOARD_MQTT_ROOT_TOPIC "yoradio/april/"
 
 /* ***************************************** */
 /* DIAGNOSTICS */

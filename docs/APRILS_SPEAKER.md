@@ -57,7 +57,7 @@ the same as the ProS3 (app0 at 0x10000, 5 MB per OTA slot). The current image us
 | BT wake -> Node 33 | | **7** | `BT_COMPANION_WAKE_PIN` | free GPIO |
 | Node EN (reset) | | **9** | `BT_COMPANION_NODE_EN_PIN` | open-drain, low = reset |
 | Node IO0 (boot) | | **8** | `BT_COMPANION_NODE_BOOT_PIN` | open-drain, low only to enter the ROM loader |
-| Amp enable, HAT pin 22 (BCM25) | 22 (25) | **44** | `AMP_EN_PIN` = `MUTE_PIN` (`MUTE_VAL LOW`) | low when stopped / asleep, on during BT receive; MOSFET optional |
+| Amp enable, HAT pin 22 (BCM25) | 22 (25) | **44** | `AMP_EN_PIN` = `MUTE_PIN` (`MUTE_VAL LOW`) | **5 V enable**: LOW at reset / stopped / before deep sleep, HIGH once playing and during BT receive. Drives HAT pin 22 and/or a MOSFET gate on the Pololu boost (add a gate pull-down, ~100 k). Override with `-DAMP_EN_PIN=<gpio>` |
 | MPU6050 SDA (auto-rotate) | | **3** | `ORIENT_SDA` | own I2C bus (Wire1); IO3 is the JTAG-source strap, only read if the eFuse selects it, so the module pull-up is harmless |
 | MPU6050 SCL (auto-rotate) | | **43** | `ORIENT_SCL` | U0TXD: console is USB CDC, but the ROM prints its reset banner here, so SCL wiggles briefly at reset (harmless); MPU VCC 3V3 (LDO1), GND, INT/AD0 unconnected |
 
@@ -188,3 +188,8 @@ the shared-bus display lock (instead of April's old `startWrite` mutex), battery
 cached SD index, the clock-TTS gate and `HIDE_VU`.
 
 Wiring map (PDF): [aprils-speaker-wiring.pdf](aprils-speaker-wiring.pdf)
+
+### MQTT / controls notes
+
+- MQTT uses the shared gitignored `mqttoptions.h` but April's own root topic `yoradio/april/` (`BOARD_MQTT_ROOT_TOPIC`), so it never shares topics with the radio.
+- Triple-tap on whichever button currently holds the MODE role (the roles rotate with the panel) cycles the screensaver Off <-> Clock (the animated savers are ILI9341-only). The 2 s MODE deep-sleep hold does not apply: MODE sleep is disabled here and all four buttons keep the normal hold time for repeat.

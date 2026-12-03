@@ -35,9 +35,15 @@ struct TftBusLock {};
 #endif
 
 void DspCore::initDisplay() {
-#if defined(TFT_ROW_OFFSET) && defined(TFT_COL_OFFSET)
-  Serial.printf("##[BOOT]# ST7789 offset col=%d row=%d SPI=%lu\n",
-                (int)TFT_COL_OFFSET, (int)TFT_ROW_OFFSET, (unsigned long)DEF_SPI_FREQ);
+  if (DSP_MODEL==DSP_ST7789_240) {
+    Serial.printf("##[BOOT]# ST7789 240x240 GRAM offsets rowstart=80 rowstart2=0 col=0 SPI=%lu\n",
+                  (unsigned long)DEF_SPI_FREQ);
+  }
+#if defined(TFT_COL_OFFSET)
+  else {
+    Serial.printf("##[BOOT]# ST7789 col offset=%d SPI=%lu\n",
+                  (int)TFT_COL_OFFSET, (unsigned long)DEF_SPI_FREQ);
+  }
 #endif
   {
   TftBusLock l;   // keep SD off the bus for the whole init sequence

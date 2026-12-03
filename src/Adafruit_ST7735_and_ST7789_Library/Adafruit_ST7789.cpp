@@ -103,15 +103,16 @@ void Adafruit_ST7789::init(uint16_t width, uint16_t height, uint8_t mode) {
 
   commonInit(NULL);
   if (width == 240 && height == 240) {
-#if defined(TFT_ROW_OFFSET) && defined(TFT_COL_OFFSET)
-    // Pimoroni Pirate Audio and other full-bleed 240×240 modules
-    _rowstart = _rowstart2 = TFT_ROW_OFFSET;
+    // 1.3"/1.54" 240×240 panels (including Pimoroni Pirate Audio) sit on 240×320 GRAM.
+    // Rotation 0/1 use a 80-pixel row offset; rotation 2/3 use 0. Forcing the same
+    // TFT_ROW_OFFSET on both _rowstart and _rowstart2 (the old "full-bleed" path)
+    // chops the image when the screen is flipped or auto-rotated 180°.
+    _rowstart = (320 - height); // 80
+    _rowstart2 = 0;
+#if defined(TFT_COL_OFFSET)
     _colstart = _colstart2 = TFT_COL_OFFSET;
 #else
-    // 1.3", 1.54" displays (right justified on 240×320 glass)
-    _rowstart = (320 - height);
-    _rowstart2 = 0;
-    _colstart = _colstart2 = (240 - width);
+    _colstart = _colstart2 = (240 - width); // 0
 #endif
   } else if (width == 135 && height == 240) {
     // 1.14" display (centered, with odd size)

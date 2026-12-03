@@ -1,7 +1,7 @@
 #pragma once
 #include <stdint.h>
 // MPU6050 auto screen rotation (ORIENT_ENABLE in the board header; default off -> all stubs).
-// Own I2C bus (Wire1), never the fuel-gauge/ALS bus on Wire. Settings in NVS "yrxorient"
+// I2C bus is ORIENT_WIRE (default Wire1). April shares Wire with the MAX17048 on 8/9. NVS "yrxorient"
 // (not the EEPROM store, so no layout change). Auto rotation never writes config.store.flipscreen.
 void    orient_init();               // setup(): loads NVS, starts the sensor task
 void    orient_loop();               // loop(): applies a pending rotation on the player screen only

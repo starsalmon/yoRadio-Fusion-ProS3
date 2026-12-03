@@ -13,6 +13,9 @@
 #include "display.h"
 #include "config.h"
 
+#ifndef ORIENT_WIRE
+  #define ORIENT_WIRE Wire1
+#endif
 #ifndef ORIENT_SDA
   #error "ORIENT_ENABLE needs ORIENT_SDA / ORIENT_SCL in the board header"
 #endif
@@ -108,12 +111,12 @@ void orient_setRotmode(uint8_t m, bool sv){ if(m > orient_maxMode()) m = orient_
   Serial.printf("[ORIENT] rotmode %u\n", (unsigned)m); }
 void orient_setLock(bool on, bool sv){ s_lock = on; if(sv) save(); Serial.printf("[ORIENT] rotlock %u\n", (unsigned)on); }
 
-static bool wr(uint8_t reg, uint8_t v){ Wire1.beginTransmission(s_addr); Wire1.write(reg); Wire1.write(v); return Wire1.endTransmission() == 0; }
+static bool wr(uint8_t reg, uint8_t v){ ORIENT_WIRE.beginTransmission(s_addr); ORIENT_WIRE.write(reg); ORIENT_WIRE.write(v); return ORIENT_WIRE.endTransmission() == 0; }
 static bool rd(uint8_t reg, uint8_t* buf, uint8_t n){
-  Wire1.beginTransmission(s_addr); Wire1.write(reg);
-  if(Wire1.endTransmission(false) != 0) return false;
-  if(Wire1.requestFrom((int)s_addr, (int)n) != n) return false;
-  for(uint8_t i=0;i<n;i++) buf[i] = Wire1.read();
+  ORIENT_WIRE.beginTransmission(s_addr); ORIENT_WIRE.write(reg);
+  if(ORIENT_WIRE.endTransmission(false) != 0) return false;
+  if(ORIENT_WIRE.requestFrom((int)s_addr, (int)n) != n) return false;
+  for(uint8_t i=0;i<n;i++) buf[i] = ORIENT_WIRE.read();
   return true;
 }
 static bool probe(){
@@ -142,16 +145,16 @@ static float angDiff(float a, float b){ float d = fmodf(a - b + 540.0f, 360.0f) 
 
 static void orientTask(void*){
   vTaskDelay(pdMS_TO_TICKS(1500));
-  if(!Wire1.begin(ORIENT_SDA, ORIENT_SCL, ORIENT_I2C_HZ)){ Serial.println("[ORIENT] Wire1.begin failed, auto-rotate off"); vTaskDelete(nullptr); }
-  Wire1.setTimeOut(20);
-  if(!probe() || !setupMpu()){ Serial.println("[ORIENT] no MPU6050 on the orient bus, auto-rotate off"); Wire1.end(); vTaskDelete(nullptr); }
+  if(!ORIENT_WIRE.begin(ORIENT_SDA, ORIENT_SCL, ORIENT_I2C_HZ)){ Serial.println("[ORIENT] bus begin failed, auto-rotate off"); vTaskDelete(nullptr); }
+  ORIENT_WIRE.setTimeOut(20);
+  if(!probe() || !setupMpu()){ Serial.println("[ORIENT] no MPU6050 on the orient bus, auto-rotate off"); ORIENT_WIRE.end(); vTaskDelete(nullptr); }
   s_present = true;
   uint8_t cur = 0, cand = 0xFF; uint32_t candSince = 0, lastRot = 0; int fails = 0;
   for(;;){
     vTaskDelay(pdMS_TO_TICKS(POLL_MS));
     uint8_t b[6];
     if(!rd(0x3B, b, 6)){
-      if(++fails >= 10){ Serial.println("[ORIENT] I2C read failing, auto-rotate off"); s_present = false; Wire1.end(); vTaskDelete(nullptr); }
+      if(++fails >= 10){ Serial.println("[ORIENT] I2C read failing, auto-rotate off"); s_present = false; ORIENT_WIRE.end(); vTaskDelete(nullptr); }
       continue;
     }
     fails = 0;

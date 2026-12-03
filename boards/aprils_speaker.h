@@ -1,4 +1,4 @@
-/* April's Speaker: Unexpected Maker FeatherS3 (ESP32-S3, 16 MB QSPI flash, 8 MB QSPI PSRAM)
+/* April's Speaker: Unexpected Maker FeatherS3[D] (ESP32-S3, 16 MB QSPI flash, 8 MB QSPI PSRAM)
  * + Pimoroni Pirate Audio 3W Amp HAT (ST7789 240x240, 2x MAX98357A I2S DAC+3 W amp, 4 buttons)
  * + microSD breakout on the display's SPI bus + Node ESP32 BT companion.
  *
@@ -6,13 +6,15 @@
  *   pio run -e aprils-speaker -t upload       (refused unless upload_port is the FeatherS3 and it is the
  *                                              only Espressif USB device, see platformio_private.ini.example)
  * Pins: PROPOSED (main PCB not final). Table + reasons: docs/APRILS_SPEAKER.md.
- * Official UM FeatherS3 pinout (2024 card / KiCad symbol): main-header GPIOs are
- * 0, 1, 3, 5, 6, 7, 8, 9, 10, 11, 12, 14, 17, 18, 33, 35, 36, 37, 38, 43, 44 only.
- * Header pad 13 is LDO2 3V3 out, NOT GPIO13. GPIO13 is the onboard blue LED (not broken out).
- * Also not on the headers: IO2 VBAT sense, IO4 ALS, IO34 VBUS sense, IO39 LDO2 EN, IO40 RGB,
- * USB 19/20, straps 45/46. IO15/IO16 are on the vertical STEMMA QT (LDO2) only, P7+ boards.
- * Strapping on the header: IO0 (BOOT) and IO3. Every non-strap header GPIO is already assigned,
- * so AMP_EN has no default header pin (set -DAMP_EN_PIN=<gpio> when one is freed).
+ * Board is the FeatherS3[D] (2025 UM pinout card), not the original FeatherS3. Header GPIOs are
+ * the same set: 0, 1, 3, 5, 6, 7, 8, 9, 10, 11, 12, 14, 17, 18, 33, 35, 36, 37, 38, 43, 44.
+ * Header pad 13 is LDO2 3V3 out, NOT GPIO13. GPIO13 is still the onboard blue LED (not broken out).
+ * Onboard only: IO4 ALS, IO34 VBUS, IO39 LDO2 EN, IO40 RGB, IO41 antenna switch (LOW=onboard,
+ * HIGH=u.FL; leave alone), USB 19/20, straps 45/46. IO2 is the MAX17048 INT line, not a VBAT ADC.
+ * IO15/IO16 are on the vertical STEMMA QT (LDO2) only. Strapping on the header: IO0 (BOOT) and IO3.
+ * Every non-strap header GPIO is already assigned, so AMP_EN has no default header pin
+ * (set -DAMP_EN_PIN=<gpio> when one is freed). Flash 16 MB QSPI, PSRAM 8 MB QSPI — same as
+ * PlatformIO board um_feathers3 (no um_feathers3d board exists yet).
  */
 #ifndef boards_aprils_speaker_h
 #define boards_aprils_speaker_h
@@ -27,10 +29,11 @@
  * deep sleep. yoradio_user.cpp enables it at boot (ARDUINO_FEATHERS3) and then holds SD/TFT CS high. */
 #define LDO2_ENABLE   39
 /******************************************/
-/* Battery: onboard VBAT sense on GPIO2 (divider 442k / 160k -> x3.7625), 5 V presence on GPIO34 */
+/* Battery: FeatherS3[D] has a MAX17048 fuel gauge on I2C1 (SDA 8 / SCL 9, same bus as the MPU),
+ * ALRT/INT on GPIO2 (not a VBAT ADC divider — that was the original FeatherS3 only). 5 V presence
+ * is still GPIO34. Do not define BATTERY_ADC_PIN, or the MAX17048 path is skipped. */
 #define BATTERY_ENABLED 1
-#define BATTERY_ADC_PIN 2
-#define BATTERY_ADC_SCALE 3.7625f
+#define BATTERY_INT     2
 #define BATTERY_VOLT_EMPTY 3.30f
 #define BATTERY_VOLT_FULL  4.20f
 #define CHARGE_SENSE_PIN 34
@@ -47,16 +50,20 @@
 #define DSP_MODEL DSP_ST7789_240
 #define ROTATE_90 true
 /* Adafruit rotation 0-3. Enclosure needs +90 deg CW from Pimoroni default (rot 1).
- * Full-bleed 240x240, zero glass offset. */
+ * 240x240 sits on 240x320 GRAM: rotation 0/1 use a 80-pixel row offset, 2/3 use 0
+ * (Adafruit defaults). Do not force TFT_ROW_OFFSET=0 on both starts or a flip chops
+ * 80 pixels. */
 #define TFT_ROTATION 2
 /* TFT_ROTATION is the BASE rotation: web "flip screen" adds 2, MPU auto-rotate adds quarter turns. */
-/* MPU6050 auto-rotate, all four directions (square panel reuses the 240x240 layout), own bus Wire1.
- * SDA GPIO8, SCL GPIO9 (FeatherS3 default I2C / horizontal STEMMA QT, LDO1). Own bus Wire1
- * still, so nothing else has to share the MPU. Buttons A/X/Y/B are remapped so the role follows
- * the screen corner. Axis/direction calibration needs a bench check. */
+/* MPU6050 auto-rotate, all four directions (square panel reuses the 240x240 layout).
+ * SDA GPIO8, SCL GPIO9 (FeatherS3[D] I2C1 / horizontal STEMMA QT, LDO1). The MAX17048 fuel gauge
+ * is on this same bus, so the MPU uses Wire (ORIENT_WIRE), not a second controller on the same
+ * pins. Buttons A/X/Y/B are remapped so the role follows the screen corner. Axis/direction
+ * calibration needs a bench check. */
 #define ORIENT_ENABLE        1
 #define ORIENT_SDA           8
 #define ORIENT_SCL           9
+#define ORIENT_WIRE          Wire
 #define ORIENT_ALL_FOUR      1
 #define ORIENT_REMAP_BUTTONS 1
 #define ORIENT_AXIS_SWAP     0
@@ -67,8 +74,7 @@
 /* Display + SD on the FeatherS3's default SPI (SCK 36 / MOSI 35 / MISO 37, variant defaults), the
  * same shared-bus path as the ProS3 (SPI.begin() in sdpark_boot, no DSP_HSPI / SPI2). */
 #define TFT_SPI_FREQ 20000000UL  /* shared with SD; 20 MHz is the conservative shared-bus rate (ProS3 bench-proven) */
-#define TFT_COL_OFFSET 0
-#define TFT_ROW_OFFSET 0
+/* TFT_COL_OFFSET / TFT_ROW_OFFSET are intentionally not defined: 240x240 uses 80/0. */
 
 /*****************************************/
 /* FeatherS3 pin map (PROPOSED) */

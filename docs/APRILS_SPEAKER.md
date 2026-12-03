@@ -10,26 +10,25 @@ not final, so **every pin below is PROPOSED** until it is wired and bench-tested
 
 | Part | Detail |
 |------|--------|
-| MCU | Unexpected Maker FeatherS3: ESP32-S3, 16 MB QSPI flash, 8 MB QSPI PSRAM, native USB (PlatformIO board `um_feathers3`) |
+| MCU | Unexpected Maker **FeatherS3[D]** (not the original FeatherS3): ESP32-S3, 16 MB QSPI flash, 8 MB QSPI PSRAM, native USB. PlatformIO board `um_feathers3` (no `um_feathers3d` board exists yet; flash/PSRAM match). Antenna switch is onboard GPIO41 (leave LOW = onboard ant). |
 | HAT | Pimoroni Pirate Audio 3W Amp: ST7789 240x240, 2x MAX98357A I2S DAC+amp (no MCLK; amp enable BCM25 pin 22, `AMP_EN` active high — pin not yet assigned, see below), buttons A/B/X/Y |
 | microSD | Separate 3.3 V breakout on the display's SPI bus (SD park design, as on the ProS3) |
 | BT companion | Node ESP32 (NodeMCU-32S), pins assigned below (not yet bench-tested) |
 | 5 V | Pololu S13V10F5 (#4083) 5 V 1 A buck-boost from FeatherS3 BAT, feeds HAT pins 2/4 (and, proposed, the Node 5V) |
-| Battery | LiPo on the FeatherS3 JST; VBAT sense IO2, VBUS sense IO34 (`src/battery/battery_adc.cpp`) |
+| Battery | LiPo on the FeatherS3[D] JST; MAX17048 on I2C1 (8/9), INT on IO2; VBUS sense IO34 (`src/battery/battery.cpp`) |
 
 FeatherS3 references (Unexpected Maker):
-- Product page: <https://esp32s3.com/feathers3.html>
-- Pinout card + schematic: <https://github.com/UnexpectedMaker/esp32s3> (`Pinout Cards/FeatherS3_Pin_Reference.png`, `schematics/`)
+- Product page: <https://esp32s3.com/feathers3d.html>
+- Pinout card + schematic: <https://github.com/UnexpectedMaker/esp32s3> (`series_d/pinout_cards/feathers3d_pinout.jpg`, `schematics/`)
 - Arduino variant: [`variants/um_feathers3/pins_arduino.h`](https://github.com/espressif/arduino-esp32/blob/master/variants/um_feathers3/pins_arduino.h)
 - UM helper library (VBAT/VBUS/LDO2): <https://github.com/UnexpectedMaker/esp32s3-arduino-helper> (`src/UMS3.h`)
 
-Onboard only (UM 2024 pinout card — **not** on the long headers, do not wire to these as if they
-were header GPIOs): IO2 VBAT sense (442k/160k divider, x3.7625), IO34 VBUS sense, IO4 ambient
-light sensor, IO13 blue LED, IO39 LDO2 enable, IO40 RGB LED data (RGB powered from LDO2),
+Onboard only (UM 2025 FeatherS3[D] pinout card — **not** on the long headers): IO2 is the MAX17048
+INT line (not a VBAT ADC), IO34 VBUS sense, IO4 ambient light sensor, IO13 blue LED, IO39 LDO2
+enable, IO40 RGB LED data, IO41 antenna switch (LOW = onboard, HIGH = u.FL; leave alone),
 IO19/20 USB D-/D+. Header pad 13 is LDO2 3V3 out, not GPIO13. Strapping pins on the header: IO0
-(BOOT button, pulled high) and IO3 (`BOOST_EN`; the JTAG-source strap is only read if that eFuse
-is set, which the UM default is not). IO15/IO16 are on the vertical STEMMA QT (LDO2) only, and
-only on board rev P7+ (P4 shares both STEMMA connectors on IO8/IO9).
+(BOOT, pulled high) and IO3 (`BOOST_EN`). IO15/IO16 are on the vertical STEMMA QT (LDO2) only.
+The [D] header GPIO set is the same as the original FeatherS3.
 
 Flash layout: [`partitions/partition_16MB_ota_spiffs_bigspiffs.csv`](../partitions/partition_16MB_ota_spiffs_bigspiffs.csv),
 the same as the ProS3 (app0 at 0x10000, 5 MB per OTA slot). The current image uses 2,997,695 of
@@ -55,7 +54,7 @@ the same as the ProS3 (app0 at 0x10000, 5 MB per OTA slot). The current image us
 | Button X | 36 (16) | **12** | `BTN_CENTER` | RTC GPIO |
 | Button Y | 18 (24); older HATs 38 (20) | **11** | `BTN_MODE` | RTC GPIO; deep-sleep wake (`WAKE_PIN1`) |
 | NeoPixel (onboard) | | 40 | `BUILTIN_NEOPIXEL_PIN` | fixed; needs LDO2 on |
-| Battery | | 2 (VBAT), 34 (VBUS) | `BATTERY_ADC_PIN`, `CHARGE_SENSE_PIN` | fixed |
+| Battery | | 2 (MAX17048 INT), 34 (VBUS) | `BATTERY_INT`, `CHARGE_SENSE_PIN` | IO2 is not a header pin and is not an ADC |
 | BT UART1 TX -> Node RX2 (16) | | **43** | `BT_COMPANION_UART_TX` | UART0 TX pad, GPIO-matrixed as UART1. Console stays USB CDC. The ROM prints its reset banner here, so the Node sees a brief junk burst on every Feather reset (same as the ProS3/HiGrow link). |
 | BT UART1 RX <- Node TX2 (17) | | **44** | `BT_COMPANION_UART_RX` | UART0 RX pad; UART RX only, no longer a boost/amp pin |
 | BT wake -> Node 33 | | **7** | `BT_COMPANION_WAKE_PIN` | free GPIO |
@@ -63,10 +62,10 @@ the same as the ProS3 (app0 at 0x10000, 5 MB per OTA slot). The current image us
 | Node IO0 (boot) | | **15** | `BT_COMPANION_NODE_BOOT_PIN` | open-drain, low only to enter the ROM loader. Same vertical STEMMA QT, not on the long headers |
 | 5 V boost enable | | **3** | `BOOST_EN_PIN` (`BOOST_EN_ON HIGH`) | On the header. Active HIGH = boost on, LOW = shutdown. Driven LOW in the early constructor. Tie to GND with 1k so it stays off at reset. Override with `-DBOOST_EN_PIN=<gpio>` (255 disables). IO3 is a header strapping pin (JTAG-source only if that eFuse is set; UM default is not) |
 | Amp / DAC enable, HAT pin 22 (BCM25) | 22 (25) | **none (255)** | `AMP_EN_PIN` (`AMP_EN_ON HIGH`) | Pimoroni: BCM25 "must be driven high to enable the DAC." Sequence still boost on, 80 ms, then amp on; amp off before boost off. **GPIO13 is not on the header** (onboard LED only). Every non-strap header GPIO is already used; the only unused header GPIO is IO0 (BOOT, pulled high — unsafe for active-HIGH AMP_EN, and a pulldown would force download mode). Left unassigned so the amp stays off via the MAX98357A pulldown. Set `-DAMP_EN_PIN=<gpio>` when a header pin is freed. `-DAMP_EN_ON=LOW` if inverted |
-| MPU6050 SDA (auto-rotate) | | **8** | `ORIENT_SDA` | FeatherS3 default I2C / horizontal STEMMA QT (LDO1). Own bus Wire1 |
-| MPU6050 SCL (auto-rotate) | | **9** | `ORIENT_SCL` | Horizontal STEMMA QT SCL. MPU VCC 3V3 (LDO1), GND, INT/AD0 unconnected |
+| MPU6050 SDA (auto-rotate) | | **8** | `ORIENT_SDA` | I2C1 / horizontal STEMMA QT (LDO1). Shared with the MAX17048 (`ORIENT_WIRE Wire`) |
+| MPU6050 SCL (auto-rotate) | | **9** | `ORIENT_SCL` | I2C1 SCL. MPU VCC 3V3 (LDO1), GND, AD0 unconnected |
 
-### FeatherS3 header audit (UM 2024 pinout card + official KiCad symbol)
+### FeatherS3[D] header audit (UM 2025 pinout card)
 
 Main-header GPIOs, all of them: **0, 1, 3, 5, 6, 7, 8, 9, 10, 11, 12, 14, 17, 18, 33, 35, 36, 37, 38, 43, 44**.
 
@@ -77,7 +76,7 @@ Main-header GPIOs, all of them: **0, 1, 3, 5, 6, 7, 8, 9, 10, 11, 12, 14, 17, 18
 | 3 | `BOOST_EN` | yes, but a strap (see above) |
 | 5, 6, 11, 12 | Pirate Audio buttons A/B/Y/X | yes |
 | 7 | BT wake | yes |
-| 8, 9 | MPU SDA/SCL (also horizontal STEMMA QT) | yes |
+| 8, 9 | MPU SDA/SCL and MAX17048 (I2C1 / horizontal STEMMA, LDO1) | yes, one bus (`Wire`) |
 | 10 | backlight PWM | yes |
 | 14, 17, 18 | I2S DOUT/BCLK/LRC | yes |
 | 33, 38 | TFT D/C, TFT CS | yes |
@@ -88,7 +87,9 @@ Not on the long headers (do not treat as header GPIOs):
 
 | GPIO | Where it actually is | Our use |
 |------|----------------------|---------|
-| 2, 34 | onboard VBAT / VBUS sense | battery ADC / charge sense only — correct |
+| 2 | MAX17048 INT (onboard, not a header GPIO) | `BATTERY_INT` (input pull-up). Was wrongly used as a VBAT ADC (original FeatherS3 divider) |
+| 34 | onboard VBUS sense | `CHARGE_SENSE_PIN` — correct |
+| 41 | onboard RF switch (not on header) | unused, stays LOW = onboard antenna |
 | 4 | onboard ALS | unused — correct (not a header pin) |
 | 13 | onboard blue LED | **was wrongly used as AMP_EN; removed** |
 | 15, 16 | vertical STEMMA QT (LDO2), P7+ only | Node IO0 / Node EN — broken out, but not on the long headers |
@@ -99,6 +100,9 @@ There is **no free non-strapping GPIO on the main headers** for `AMP_EN`. GPIO44
 
 - TFT and SD share the default SPI bus at 20 MHz / 10 MHz (`SD_SHARE_TFT_SPI 1`, no `DSP_HSPI`), the
   same code path as the ProS3; `yoradio_user.cpp` enables LDO2 and drives `SDC_CS`/`TFT_CS` HIGH early.
+- ST7789 240×240 sits on 240×320 GRAM. Base rotation is `TFT_ROTATION 2`; web flip adds 2 and MPU
+  auto-rotate adds quarter turns, then `Adafruit_ST7789::setRotation` applies rowstart=80 (rot 0/1)
+  or 0 (rot 2/3). The old `TFT_ROW_OFFSET=0` applied to both starts chopped the image on flip.
 - Buttons are active low. The HAT has pull-ups **and** the firmware enables the internal pull-ups.
 - The companion UART is UART1 on pins 43/44. Rewire from the old 15/16 UART and 8/9 EN/IO0/MPU pins;
   the wiring PDF predates this remap and is stale.
@@ -127,10 +131,12 @@ There is **no free non-strapping GPIO on the main headers** for `AMP_EN`. GPIO44
 
 ### Battery
 
-`BATTERY_ADC_PIN 2`, `BATTERY_ADC_SCALE 3.7625` (UM divider), empty 3.30 V / full 4.20 V. Median of 8
-reads every 30 s, outliers rejected; `CHARGE_SENSE_PIN 34` (VBUS) reports USB present. Published over
-MQTT; the on-screen battery footer is hidden (`HIDE_BAT 1`, no 240x240 layout yet). At 5 % on battery
-(no USB) it deep-sleeps; Y wakes it. Idle auto sleep stays off.
+The FeatherS3[D] has no VBAT ADC divider. Battery state comes from the onboard MAX17048 fuel gauge
+on I2C1 (SDA 8 / SCL 9, shared with the MPU; addresses 0x36 and 0x68). `BATTERY_INT` is GPIO2 (ALRT,
+input pull-up, not an ADC). `CHARGE_SENSE_PIN 34` (VBUS) still reports USB present. Do not define
+`BATTERY_ADC_PIN` or the MAX17048 path is skipped. Published over MQTT; the on-screen footer is
+hidden (`HIDE_BAT 1`, no 240x240 layout yet). At 5 % on battery (no USB) it deep-sleeps; Y wakes it.
+Idle auto sleep stays off.
 
 ### Controls
 

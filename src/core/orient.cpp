@@ -91,7 +91,13 @@ bool orient_gravityScreen(float* gx, float* gy) {
   // +ax = toward +H. Return gravity in the *displayed* frame, y-up: the panel frame turned by the
   // applied auto-rotation, so "down" stays physically down after a 180 flip.
   float x = -ax, y = -ay;
-  switch (orient_quarter() & 3) {
+#if defined(ORIENT_GRAVITY_FOLLOWS_FLIP) && ORIENT_GRAVITY_FOLLOWS_FLIP
+  // Web "flip screen" adds a half turn in DspCore::flip() on top of the auto-rotate quarter.
+  const uint8_t gq = (uint8_t)((orient_quarter() + (config.store.flipscreen ? 2 : 0)) & 3);
+#else
+  const uint8_t gq = (uint8_t)(orient_quarter() & 3);
+#endif
+  switch (gq) {
     case 2: x = -x; y = -y; break;
     case 1: { const float t = x; x = (ORIENT_QUARTER_DIR > 0) ?  y : -y; y = (ORIENT_QUARTER_DIR > 0) ? -t :  t; break; }  // 4-way boards only, unverified
     case 3: { const float t = x; x = (ORIENT_QUARTER_DIR > 0) ? -y :  y; y = (ORIENT_QUARTER_DIR > 0) ?  t : -t; break; }

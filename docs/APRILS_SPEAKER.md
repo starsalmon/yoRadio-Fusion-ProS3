@@ -164,13 +164,15 @@ Idle auto sleep stays off.
 
 | Button | Press | Double-press | Long press |
 |--------|-------|--------------|------------|
-| A | Volume up (playlist: move, matched to screen) | Previous station | Fast volume up |
-| B | Volume down (playlist: move) | Next station | Fast volume down |
+| A | Volume up (station / SD list: cursor up) | Previous station | Fast volume up |
+| B | Volume down (station / SD list: cursor down) | Next station | Fast volume down |
 | X | Play / stop (BT receive: mute) | Output speaker <-> BT send (ignored until the companion is wired) | Player <-> playlist |
 | Y | Next mode (Web -> SD -> Podcast -> Bluetooth -> Web) | Bluetooth receive on/off (falls back to Web until wired) | nothing (`MODE_BUTTON_LONG_PRESS_SLEEP 0`) |
 
-A/B volume direction is swapped by `BTN_VOLUME_INVERT_LR`, the playlist direction by
-`BTN_STATIONS_INVERT_LR`.
+A/B volume direction is swapped by `BTN_VOLUME_INVERT_LR`. The station / SD list direction uses
+`BTN_STATIONS_INVERT_LR 0`: A (top-left of the displayed screen) moves the cursor up, B (bottom-left)
+moves it down (it used to be inverted). A/B are the rotated button *roles*, so this holds in every
+auto-rotate orientation; X stays select, Y stays mode.
 
 ### Screen auto-rotate (MPU6050)
 
@@ -192,6 +194,17 @@ the panel is lying flat. Auto-rotate never writes `flipscreen`.
 - `ORIENT_QUARTER_OFFSET 2`: the speaker's normal resting pose is IMU quarter 0, but that view needed a
   180° flip vs the old `TFT_ROTATION 2` upright. The offset is applied to display rotation and button
   remap (including when the MPU is not yet found). Other tilts still step by 90°. MPU is on SDA 8 / SCL 9.
+
+### Screensavers (Game of Life / Fluid on the 240x240 ST7789)
+
+`SS_ANIMATED_ENABLED` (`src/screensavers/ss_caps.h`) is on for PSRAM boards with an ILI9341 or ST7789_240
+panel. Both savers render into a PSRAM RGB565 frame and push 16-row strips through the generic
+`dsp.setAddrWindow` + `writePixels` path, so the ST7789 per-rotation GRAM offsets (80/0) apply in all four
+rotations. Game of Life is a 60x60 grid at 4 px (80x60 on the ProS3). Fluid uses a square 3x3 world, 34x34 grid
+(~6.7 px cells, ~1240 particles) with the same world scale as the ProS3 (80 px/unit); it runs on core 0 priority 1
+and draws on the display task (one frame buffer, no nested `startWrite`). Gravity comes from the MPU (SDA 8 /
+SCL 9) in the displayed frame, including the web flip; without an MPU it points down the screen. The
+quarter-turn (1 and 3) gravity mapping is unverified on this board.
 
 ### BT companion
 
@@ -268,4 +281,4 @@ wake unused, and u.FL on GPIO41. Trust the table above until the PDF is redrawn.
 ### MQTT / controls notes
 
 - MQTT uses the shared gitignored `mqttoptions.h` but April's own root topic `yoradio/april/` (`BOARD_MQTT_ROOT_TOPIC`), so it never shares topics with the radio.
-- Triple-tap on whichever button currently holds the MODE role (the roles rotate with the panel) cycles the screensaver Off <-> Clock (the animated savers are ILI9341-only). The 2 s MODE deep-sleep hold does not apply: MODE sleep is disabled here and all four buttons keep the normal hold time for repeat.
+- Triple-tap on whichever button currently holds the MODE role (the roles rotate with the panel) cycles the screensaver Off -> Clock -> Game of Life -> Fluid -> Off (same as the ProS3; see Screensavers below). The 2 s MODE deep-sleep hold does not apply: MODE sleep is disabled here and all four buttons keep the normal hold time for repeat.

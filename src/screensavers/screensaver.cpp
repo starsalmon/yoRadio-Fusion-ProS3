@@ -1,5 +1,6 @@
 #include "../core/options.h"   // DSP_MODEL etc. (config.h/display.h do not pull it in)
 #include "screensaver.h"
+#include "ss_caps.h"
 #include "ss_nowplaying.h"
 #include "../core/config.h"
 #include "../core/display.h"
@@ -35,7 +36,7 @@ void screensaver_enter(displayMode_e mode) {
   if (mode == SCREENBLANK) return;
   screensaver_np_onEnter();
   const uint8_t want = screensaver_styleClamp(config.store.screensaverStyle);
-#if !defined(BOARD_HAS_PSRAM) || DSP_MODEL != DSP_ILI9341
+#if !SS_ANIMATED_ENABLED
   s_active = SS_CLOCK;
   (void)want;
   return;
@@ -75,7 +76,7 @@ void screensaver_tick() {
 void screensaver_blit(const uint16_t* fb, const uint8_t* stripMask) {
   if (!fb) return;
   const int w = dsp.width(), h = dsp.height();
-  const int STRIP = SS_BLIT_STRIP;  // 320x16x2 = 10 KB, ~2 ms at 40 MHz per bus hold
+  const int STRIP = SS_BLIT_STRIP;  // 320x16x2 = 10 KB (240x16x2 = 7.5 KB), a few ms per bus hold
   for (int y = 0, s = 0; y < h; y += STRIP, s++) {
     if (stripMask && !stripMask[s]) continue;
     const int rows = (h - y < STRIP) ? (h - y) : STRIP;

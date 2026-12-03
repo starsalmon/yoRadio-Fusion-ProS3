@@ -6,6 +6,7 @@
 // 16-row bus-lock-released strips.
 // Solver coordinates are y-up; the density grid is flipped to screen rows when published.
 #include "screensaver.h"
+#include "ss_caps.h"
 #include "ss_nowplaying.h"
 #include "psram_alloc.h"
 #include "fluid2d/fluid_solver.h"
@@ -19,7 +20,7 @@
 #include <math.h>
 #include <string.h>
 
-#if defined(BOARD_HAS_PSRAM) && DSP_MODEL == DSP_ILI9341
+#if SS_ANIMATED_ENABLED
 
 // Core 0, priority 1: below DspTask (2) and the Wi-Fi (23) / lwIP (18) tasks, which preempt it.
 // Not core 1: loopTask (the web-stream reader) is also priority 1 on core 1 and busy-spins while
@@ -66,14 +67,29 @@ bool g_ok = false;
 volatile uint32_t st_steps = 0, st_stepUs = 0;
 uint32_t st_draws = 0, st_renderUs = 0, st_pushUs = 0, st_strips = 0, st_lastLog = 0;
 
+// The sim world is 3 units tall on every panel (240 px => 80 px/unit, so gravity feels the same and
+// cells stay square). Wide panels (ILI9341 320x240) get a 4:3 world; square panels (ST7789 240x240,
+// April) get a 3x3 world. 320x240 keeps the original numbers exactly.
+bool g_square = false;
+
 fluid2d::Config makeConfig() {
   fluid2d::Config c;
+  if (g_square) {
+    // Grid must keep square padded cells: (gw+2):(gh+2) == 1:1 -> 34x34 (~6.7 px cells, same cell
+    // size as the 320x240 grid). Initial fill is 1240 particles.
+    c.simulation_width = 3.0f;
+    c.simulation_height = 3.0f;
+    c.grid_width = 34;
+    c.grid_height = 34;
+    c.max_particles = 1280;
+  } else {
   // Grid must keep square padded cells: (gw+2):(gh+2) == 4:3 -> 46x34 (~7 px cells).
   c.simulation_width = 4.0f;
   c.simulation_height = 3.0f;
   c.grid_width = 46;
   c.grid_height = 34;
   c.max_particles = 1700;            // initial fill is 1674
+  }
   c.initial_fill_width = 0.88f;
   c.initial_fill_height = 0.62f;
   c.pressure_iterations = 8;
@@ -82,9 +98,10 @@ fluid2d::Config makeConfig() {
   c.gravity_scale = 12.0f;
   return c;
 }
-fluid2d::Config fallbackConfig() {  // smaller, same 4:3 sim (38x28, 1100 particles)
+fluid2d::Config fallbackConfig() {  // smaller, same aspect (4:3: 38x28 / 1100 particles; 1:1: 30x30 / 945)
   fluid2d::Config c = makeConfig();
-  c.grid_width = 38; c.grid_height = 28; c.max_particles = 1120;
+  if (g_square) { c.grid_width = 30; c.grid_height = 30; c.max_particles = 960; }
+  else          { c.grid_width = 38; c.grid_height = 28; c.max_particles = 1120; }
   return c;
 }
 
@@ -190,6 +207,7 @@ void ss_fluid_end();
 
 bool ss_fluid_begin() {
   ss_fluid_end();
+  g_square = (dsp.width() == dsp.height());   // 240x240 (April) vs 320x240 (ProS3)
   fluid2d::Config cfg = makeConfig();
   size_t bytes = fluid2d::FluidSolver::requiredMemory(cfg);
   if (!bytes) { cfg = fallbackConfig(); bytes = fluid2d::FluidSolver::requiredMemory(cfg); }

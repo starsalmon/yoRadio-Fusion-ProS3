@@ -86,6 +86,8 @@
  * Offset the applied quarter so display.flip() and button remap both follow, without
  * changing TFT_ROTATION (which would not remap the buttons). Other tilts stay +90°. */
 #define ORIENT_QUARTER_OFFSET 2
+/* Screensaver (Fluid) gravity also follows the web "flip screen" half turn (DspCore::flip adds it). */
+#define ORIENT_GRAVITY_FOLLOWS_FLIP 1
 /*****************************************/
 /* Display + SD on the FeatherS3's default SPI (SCK 36 / MOSI 35 / MISO 37, variant defaults), the
  * same shared-bus path as the ProS3 (SPI.begin() in sdpark_boot, no DSP_HSPI / SPI2). */
@@ -109,8 +111,11 @@
 #define BTN_MODE    11          /* HAT Y - mode   (Pi pin 18; old HATs: pin 38) */
 /* yoRadio default: LEFT=vol-, RIGHT=vol+ - invert so A=up, B=down (volume screen only) */
 #define BTN_VOLUME_INVERT_LR 1
-/* Invert playlist scroll so A/B match on-screen in station list */
-#define BTN_STATIONS_INVERT_LR 1
+/* Station / playlist / SD list scroll: A (top-left of the displayed screen) = up = previous item,
+ * B (bottom-left) = down = next item. This was inverted (A moved the cursor down); it is now plain
+ * yoRadio LEFT=previous / RIGHT=next. A/B are button *roles* (orient_remapButton), so this holds in
+ * all four screen orientations. Volume keeps BTN_VOLUME_INVERT_LR above. */
+#define BTN_STATIONS_INVERT_LR 0
 
 /* NeoStatus on the FeatherS3's onboard RGB LED (GPIO40, powered from LDO2) */
 #define BUILTIN_NEOPIXEL_PIN 40

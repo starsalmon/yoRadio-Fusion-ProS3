@@ -1,5 +1,6 @@
 // Game of Life screensaver — logic ported from starsalmon/GoL (128×128 desk toy).
 #include "screensaver.h"
+#include "ss_caps.h"
 #include "ss_nowplaying.h"
 #include "psram_alloc.h"
 #include "../displays/dspcore.h"
@@ -7,13 +8,20 @@
 #include <string.h>
 #include <math.h>
 
-#if defined(BOARD_HAS_PSRAM) && DSP_MODEL == DSP_ILI9341
+#if SS_ANIMATED_ENABLED
 
 namespace {
 
+// 4 px cells. ILI9341 320x240 -> 80x60 cells; ST7789 240x240 (April) -> 60x60 cells.
+#if DSP_MODEL == DSP_ST7789_240
+static const int GW = 60;
+static const int GH = 60;
+#else
 static const int GW = 80;
 static const int GH = 60;
-static const int SCALE = 4;  // 80*4 x 60*4 => 320x240
+#endif
+static const int SCALE = 4;  // GW*SCALE x GH*SCALE == panel (320x240 or 240x240)
+static_assert((GW * GH) % 8 == 0, "GoL bitmaps are whole bytes");
 static const int HISTORY = 6;
 
 uint8_t* g_grid = nullptr;

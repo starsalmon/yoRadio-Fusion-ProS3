@@ -2,6 +2,7 @@
 #include "options.h"
 #include "config.h"
 #include "../screensavers/screensaver.h"
+#include "../screensavers/ss_caps.h"
 #include "../screensavers/ss_nowplaying.h"
 #include "sdlock.h"
 #include <SPIFFS.h> /* ------------------myTheme webUI upload needed---------------*/ 
@@ -1341,7 +1342,7 @@ void Config::cycleScreensaverMode() {
   const char *name = "Off";
   int toastId = SS_TOAST_OFF;
 
-#if defined(BOARD_HAS_PSRAM) && DSP_MODEL == DSP_ILI9341
+#if SS_ANIMATED_ENABLED
   if (!on) {
     nextOn = true;
     nextStyle = SS_CLOCK;

@@ -82,13 +82,15 @@
  * bottom and atan2(H, V) is stable (V is the ~1 g axis, not the near-zero one). Cain: X and Y
  * needed to be swapped vs the first map (H=X, N=Y) — H is sensor Y, N is sensor X. At rest that
  * is H≈0, V≈+0.95, N≈+0.09, so the flat gate (|N|>0.8 g or plane < 0.5 g) does not trip and the
- * tilt angle is ~0° (quarter 0). If tilting the right edge down makes the water run LEFT, set
- * ORIENT_INVERT_X 1 (nothing else needs to change). */
+ * tilt angle is ~0° (quarter 0). ORIENT_INVERT_X flips only the mapped H sign (Fluid left/right
+ * and the auto-rotate tilt angle). V and N are unchanged, so the water still settles to the
+ * bottom. At rest H≈0, so the angle stays ~0° / quarter 0. Cain confirmed left/right was inverted;
+ * set this back to 0 if the side-to-side sign is wrong after the swap. */
 #define ORIENT_H_AXIS        1   /* sensor Y */
 #define ORIENT_V_AXIS        2   /* sensor Z */
 #define ORIENT_N_AXIS        0   /* sensor X */
 #define ORIENT_AXIS_SWAP     0
-#define ORIENT_INVERT_X      0
+#define ORIENT_INVERT_X      1
 #define ORIENT_INVERT_Y      0
 #define ORIENT_RAW_LOG       1   /* serial: raw accel + angle when it moves (or every 5 s) */
 #define ORIENT_QUARTER_DIR   1
@@ -99,12 +101,12 @@
 #define ORIENT_QUARTER_OFFSET 2
 /* Screensaver (Fluid) gravity also follows the web "flip screen" half turn (DspCore::flip adds it). */
 #define ORIENT_GRAVITY_FOLLOWS_FLIP 1
-/* Fluid: ~30% of the previous water (1240 → 360 particles) so the solver has less work.
- * Width stays 0.88; height 0.25 yields 40x9 = 360 on the 34x34 grid (packing margins mean
- * 0.30 * 0.62 would under-fill to 240). Fallback 30x30 is 35x8 = 280. */
-#define FLUID_INITIAL_FILL_HEIGHT 0.25f
-#define FLUID_MAX_PARTICLES 400u
-#define FLUID_FALLBACK_MAX_PARTICLES 320u
+/* Fluid: ~40% of the original water (1240 → 480 particles). Width stays 0.88; height 0.30
+ * yields 40x12 = 480 on the 34x34 grid (the closest packing to 496; 0.303 would jump to 520).
+ * Fallback 30x30 is 35x10 = 350. */
+#define FLUID_INITIAL_FILL_HEIGHT 0.30f
+#define FLUID_MAX_PARTICLES 560u
+#define FLUID_FALLBACK_MAX_PARTICLES 400u
 /*****************************************/
 /* Display + SD on the FeatherS3's default SPI (SCK 36 / MOSI 35 / MISO 37, variant defaults), the
  * same shared-bus path as the ProS3 (SPI.begin() in sdpark_boot, no DSP_HSPI / SPI2). */

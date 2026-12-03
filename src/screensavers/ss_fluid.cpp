@@ -77,7 +77,7 @@ fluid2d::Config makeConfig() {
   fluid2d::Config c;
   if (g_square) {
     // Grid must keep square padded cells: (gw+2):(gh+2) == 1:1 -> 34x34 (~6.7 px cells, same cell
-    // size as the 320x240 grid). Initial fill is 1240 particles (April: 360, see FLUID_*).
+    // size as the 320x240 grid). Initial fill is 1240 particles (April: see FLUID_*).
     c.simulation_width = 3.0f;
     c.simulation_height = 3.0f;
     c.grid_width = 34;

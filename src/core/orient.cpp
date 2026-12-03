@@ -46,6 +46,12 @@
 #ifndef ORIENT_QUARTER_DIR
   #define ORIENT_QUARTER_DIR 1       // +1 / -1: which way setRotation steps relative to the tilt
 #endif
+#ifndef ORIENT_QUARTER_OFFSET
+  // Added to the raw IMU quarter (and used even if no MPU is present) before display.flip()
+  // and button remap. 0 on ProS3/Freenove. April uses 2 so the resting pose is 180° from
+  // the old TFT_ROTATION-2 "upright".
+  #define ORIENT_QUARTER_OFFSET 0
+#endif
 #ifndef ORIENT_DEFAULT_MODE
   #define ORIENT_DEFAULT_MODE (ORIENT_ALL_FOUR ? 2 : 1)
 #endif
@@ -66,7 +72,7 @@ static uint8_t  s_who = 0;
 static volatile float s_raw[3] = {0,0,0}, s_ang = -1;
 
 uint8_t orient_maxMode(){ return ORIENT_ALL_FOUR ? 2 : 1; }
-uint8_t orient_quarter(){ return s_quarter; }
+uint8_t orient_quarter(){ return (uint8_t)((s_quarter + (ORIENT_QUARTER_OFFSET)) & 3); }
 
 bool orient_gravityScreen(float* gx, float* gy) {
   if (!gx || !gy) return false;
@@ -85,7 +91,7 @@ bool orient_gravityScreen(float* gx, float* gy) {
   // +ax = toward +H. Return gravity in the *displayed* frame, y-up: the panel frame turned by the
   // applied auto-rotation, so "down" stays physically down after a 180 flip.
   float x = -ax, y = -ay;
-  switch (s_quarter & 3) {
+  switch (orient_quarter() & 3) {
     case 2: x = -x; y = -y; break;
     case 1: { const float t = x; x = (ORIENT_QUARTER_DIR > 0) ?  y : -y; y = (ORIENT_QUARTER_DIR > 0) ? -t :  t; break; }  // 4-way boards only, unverified
     case 3: { const float t = x; x = (ORIENT_QUARTER_DIR > 0) ? -y :  y; y = (ORIENT_QUARTER_DIR > 0) ?  t : -t; break; }
@@ -100,7 +106,7 @@ bool    orient_lock(){ return s_lock; }
 bool    orient_present(){ return s_present; }
 int orient_diag(char* buf, int n){
   return snprintf(buf, n, "{\"present\":%d,\"addr\":\"0x%02X\",\"who\":\"0x%02X\",\"ax\":%.2f,\"ay\":%.2f,\"az\":%.2f,\"angle\":%.0f,\"rotation\":%d,\"mode\":%u,\"lock\":%d,\"map\":\"H%dV%dN%d\"}",
-    s_present?1:0, s_addr, s_who, s_raw[0], s_raw[1], s_raw[2], s_ang, s_quarter*90, (unsigned)s_mode, s_lock?1:0,
+    s_present?1:0, s_addr, s_who, s_raw[0], s_raw[1], s_raw[2], s_ang, ((s_quarter + (ORIENT_QUARTER_OFFSET)) & 3)*90, (unsigned)s_mode, s_lock?1:0,
     ORIENT_H_AXIS, ORIENT_V_AXIS, ORIENT_N_AXIS);
 }
 
@@ -220,7 +226,7 @@ void orient_loop(){
   s_want = -1;
   if((uint8_t)w == s_quarter) return;
   s_quarter = (uint8_t)w;
-  Serial.printf("[ORIENT] rotate -> %d deg\n", w * 90);
+  Serial.printf("[ORIENT] rotate -> %d deg (display %d)\n", w * 90, ((w + (ORIENT_QUARTER_OFFSET)) & 3) * 90);
   display.flip();                                  // DspCore::flip takes the TFT bus lock
   display.putRequest(NEWMODE, CLEAR);
   display.putRequest(NEWMODE, PLAYER);
@@ -230,7 +236,7 @@ int orient_remapButton(int id){
 #if defined(ORIENT_REMAP_BUTTONS) && ORIENT_REMAP_BUTTONS
   // Pirate Audio buttons clockwise around the panel: A(TL)=0, X(TR)=1, Y(BR)=7, B(BL)=2 (button[] indices).
   static const int ring[4] = {0, 1, 7, 2};
-  const uint8_t k = s_quarter;
+  const uint8_t k = orient_quarter();
   if(k == 0) return id;
   for(int p = 0; p < 4; p++) if(ring[p] == id) return ring[(p + k) & 3];
 #endif

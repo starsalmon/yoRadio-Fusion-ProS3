@@ -70,6 +70,11 @@
 #define ORIENT_INVERT_X      0
 #define ORIENT_INVERT_Y      0
 #define ORIENT_QUARTER_DIR   1
+/* Resting pose is IMU quarter 0 (and is used even before/without a detected MPU).
+ * Cain: that pose is the default orientation but the screen needed a 180° flip.
+ * Offset the applied quarter so display.flip() and button remap both follow, without
+ * changing TFT_ROTATION (which would not remap the buttons). Other tilts stay +90°. */
+#define ORIENT_QUARTER_OFFSET 2
 /*****************************************/
 /* Display + SD on the FeatherS3's default SPI (SCK 36 / MOSI 35 / MISO 37, variant defaults), the
  * same shared-bus path as the ProS3 (SPI.begin() in sdpark_boot, no DSP_HSPI / SPI2). */

@@ -167,6 +167,9 @@ the panel is lying flat. Auto-rotate never writes `flipscreen`.
 - No MPU found -> feature off quietly (logged `[ORIENT]`).
 - Bench calibration (board header, no code): `ORIENT_AXIS_SWAP`, `ORIENT_INVERT_X`, `ORIENT_INVERT_Y` fix
   the mount; `ORIENT_QUARTER_DIR` (+1/-1) flips the 90 deg direction if the screen turns the wrong way.
+- `ORIENT_QUARTER_OFFSET 2`: the speaker's normal resting pose is IMU quarter 0, but that view needed a
+  180° flip vs the old `TFT_ROTATION 2` upright. The offset is applied to display rotation and button
+  remap (including when the MPU is not yet found). Other tilts still step by 90°. MPU is on SDA 8 / SCL 9.
 
 ### BT companion
 

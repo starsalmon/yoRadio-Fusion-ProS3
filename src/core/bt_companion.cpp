@@ -129,6 +129,8 @@ static void sendLine(const char *s);
 static void wakePulse();
 static void companionPowerCycle();
 static void sendSleepLine();
+static void aprilParkBus();
+static void aprilUartAttach();
 static bool aprilRailOnAndPong();
 static void aprilRailOff();
 static bool waitForPong(uint32_t timeoutMs);

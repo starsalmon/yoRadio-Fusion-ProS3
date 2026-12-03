@@ -550,17 +550,28 @@ static void mqttPublishHADiscovery() {
     snprintf(nodeId, sizeof(nodeId), "yoradio_%08lx", (unsigned long)(mac & 0xFFFFFFFFULL));
   }
 
+  // Display name. HA_DEVICE_NAME (set in a board header) is used as-is; otherwise
+  // "yoRadio <nodeId>". unique_ids and identifiers always stay on nodeId (the EEPROM
+  // mDNS name) so a display-name change does not duplicate HA entities.
+#ifdef HA_DEVICE_NAME
+  const char* deviceName = HA_DEVICE_NAME;
+#else
+  char defaultName[64];
+  snprintf(defaultName, sizeof(defaultName), "yoRadio %s", nodeId);
+  const char* deviceName = defaultName;
+#endif
+
   // Keep buffers generous: HA discovery payloads are easy to truncate otherwise,
   // and truncated JSON configs are silently ignored by Home Assistant.
   char dev[512];
   if (HA_DEVICE_HW_VERSION[0] != '\0') {
     snprintf(dev, sizeof(dev),
-             "{\"identifiers\":[\"%s\"],\"name\":\"yoRadio %s\",\"manufacturer\":\"%s\",\"model\":\"%s\",\"hw_version\":\"%s\",\"sw_version\":\"%s\"}",
-             nodeId, nodeId, HA_DEVICE_MANUFACTURER, HA_DEVICE_MODEL, HA_DEVICE_HW_VERSION, YOVERSION);
+             "{\"identifiers\":[\"%s\"],\"name\":\"%s\",\"manufacturer\":\"%s\",\"model\":\"%s\",\"hw_version\":\"%s\",\"sw_version\":\"%s\"}",
+             nodeId, deviceName, HA_DEVICE_MANUFACTURER, HA_DEVICE_MODEL, HA_DEVICE_HW_VERSION, YOVERSION);
   } else {
     snprintf(dev, sizeof(dev),
-             "{\"identifiers\":[\"%s\"],\"name\":\"yoRadio %s\",\"manufacturer\":\"%s\",\"model\":\"%s\",\"sw_version\":\"%s\"}",
-             nodeId, nodeId, HA_DEVICE_MANUFACTURER, HA_DEVICE_MODEL, YOVERSION);
+             "{\"identifiers\":[\"%s\"],\"name\":\"%s\",\"manufacturer\":\"%s\",\"model\":\"%s\",\"sw_version\":\"%s\"}",
+             nodeId, deviceName, HA_DEVICE_MANUFACTURER, HA_DEVICE_MODEL, YOVERSION);
   }
 
   auto pubCfg = [&](const char* component, const char* objectId, const char* json) {
@@ -1322,6 +1333,9 @@ void mqttInit() {
   mqttClient.onMessage(onMqttMessage);
   if(strlen(MQTT_USER)>0) mqttClient.setCredentials(MQTT_USER, MQTT_PASS);
   mqttClient.setServer(MQTT_HOST, MQTT_PORT);
+#if defined(BOARD_MQTT_CLIENT_ID)
+  mqttClient.setClientId(BOARD_MQTT_CLIENT_ID);
+#endif
   snprintf(availabilityTopic, sizeof(availabilityTopic), "%s%s", MQTT_ROOT_TOPIC, "availability");
   mqttClient.setWill(availabilityTopic, 0, true, "offline");
   connectToMqtt();

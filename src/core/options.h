@@ -21,10 +21,15 @@ STORE YOUR SETTINGS IN THE *** myoptions.h *** FILE.
 #endif
 // One shared (gitignored) mqttoptions.h for every device: a board header can give its device its
 // own root topic (BOARD_MQTT_ROOT_TOPIC) so it never shares state/command topics with the radio.
-// HA unique_ids use the mDNS name (yoradio-<chipid>) and the client id is per-chip already.
+// HA unique_ids use the mDNS name (yoradio-<chipid>). A board can also set BOARD_MQTT_CLIENT_ID
+// (and HA_DEVICE_NAME for the discovery display name) without changing the shared file or the radio.
 #if defined(MQTT_ROOT_TOPIC) && defined(BOARD_MQTT_ROOT_TOPIC)
   #undef MQTT_ROOT_TOPIC
   #define MQTT_ROOT_TOPIC BOARD_MQTT_ROOT_TOPIC
+#endif
+#if defined(MQTT_CLIENT_ID) && defined(BOARD_MQTT_CLIENT_ID)
+  #undef MQTT_CLIENT_ID
+  #define MQTT_CLIENT_ID BOARD_MQTT_CLIENT_ID
 #endif
 
 // Mode button LED defaults (used outside NeoStatus too).

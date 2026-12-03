@@ -281,4 +281,7 @@ wake unused, and u.FL on GPIO41. Trust the table above until the PDF is redrawn.
 ### MQTT / controls notes
 
 - MQTT uses the shared gitignored `mqttoptions.h` but April's own root topic `yoradio/april/` (`BOARD_MQTT_ROOT_TOPIC`), so it never shares topics with the radio.
+- Home Assistant discovery device name is `yoRadio - April's Speaker` (`HA_DEVICE_NAME`). unique_ids and identifiers stay on the EEPROM mDNS name (`yoradio-<chipid>`), so existing entities are not duplicated and the name applies on the next boot without wiping other settings.
+- MQTT client id is `yoradio-aprils-speaker` (`BOARD_MQTT_CLIENT_ID`; apostrophe/spaces are not safe in a client id). The radio's client id in `mqttoptions.h` is not applied on this board.
+- mDNS / web-UI hostname and OTA name stay the EEPROM value `yoradio-<chipid>` (24-char field; a compile-time default would not override a name already saved). Bluetooth local name is already `April's Speaker`.
 - Triple-tap on whichever button currently holds the MODE role (the roles rotate with the panel) cycles the screensaver Off -> Clock -> Game of Life -> Fluid -> Off (same as the ProS3; see Screensavers below). The 2 s MODE deep-sleep hold does not apply: MODE sleep is disabled here and all four buttons keep the normal hold time for repeat.

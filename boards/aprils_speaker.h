@@ -246,8 +246,16 @@
   #define MQTT_QUIET_LOGS 1
 #endif
 /* MQTT: broker/credentials come from the shared, gitignored mqttoptions.h; April's speaker uses its own
- * root topic so it never shares state/command topics with the radio. */
+ * root topic so it never shares state/command topics with the radio.
+ *
+ * HA discovery device name is the exact display string. unique_ids and identifiers stay on the
+ * EEPROM mDNS name (yoradio-<chipid>) so existing HA entities are not duplicated and the new
+ * name takes effect on the next boot without wiping other settings. The MQTT client id cannot
+ * contain an apostrophe or spaces; it is a topic-safe slug. The shared mqttoptions.h client id
+ * (the radio) is not applied here. */
 #define BOARD_MQTT_ROOT_TOPIC "yoradio/april/"
+#define HA_DEVICE_NAME "yoRadio - April's Speaker"
+#define BOARD_MQTT_CLIENT_ID "yoradio-aprils-speaker"
 
 /* ***************************************** */
 /* DIAGNOSTICS */

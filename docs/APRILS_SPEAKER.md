@@ -202,7 +202,7 @@ the panel is lying flat. Auto-rotate never writes `flipscreen`.
 panel. Both savers render into a PSRAM RGB565 frame and push 16-row strips through the generic
 `dsp.setAddrWindow` + `writePixels` path, so the ST7789 per-rotation GRAM offsets (80/0) apply in all four
 rotations. Game of Life is a 60x60 grid at 4 px (80x60 on the ProS3). Fluid uses a square 3x3 world, 34x34 grid
-(~6.7 px cells, 480 particles, ~40% of the original 1240 fill; height 0.30, width 0.88) with the same world scale as the ProS3 (80 px/unit); it runs on core 0 priority 1
+(~6.7 px cells, 760 particles, ~60% of the original 1240 fill; height 0.41, width 0.88) with the same world scale as the ProS3 (80 px/unit); it runs on core 0 priority 1
 and draws on the display task (one frame buffer, no nested `startWrite`). Gravity comes from the MPU (SDA 8 /
 SCL 9) in the displayed frame, including the web flip; without an MPU it points down the screen. The
 quarter-turn (1 and 3) gravity mapping is unverified on this board.

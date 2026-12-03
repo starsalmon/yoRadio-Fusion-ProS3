@@ -101,12 +101,12 @@
 #define ORIENT_QUARTER_OFFSET 2
 /* Screensaver (Fluid) gravity also follows the web "flip screen" half turn (DspCore::flip adds it). */
 #define ORIENT_GRAVITY_FOLLOWS_FLIP 1
-/* Fluid: ~40% of the original water (1240 → 480 particles). Width stays 0.88; height 0.30
- * yields 40x12 = 480 on the 34x34 grid (the closest packing to 496; 0.303 would jump to 520).
- * Fallback 30x30 is 35x10 = 350. */
-#define FLUID_INITIAL_FILL_HEIGHT 0.30f
-#define FLUID_MAX_PARTICLES 560u
-#define FLUID_FALLBACK_MAX_PARTICLES 400u
+/* Fluid: ~60% of the original water (1240 → 760 particles). Width stays 0.88; height 0.41
+ * yields 40x19 = 760 on the 34x34 grid (the closest packing to 744; 0.40 would be 720).
+ * Fallback 30x30 is 35x16 = 560. */
+#define FLUID_INITIAL_FILL_HEIGHT 0.41f
+#define FLUID_MAX_PARTICLES 800u
+#define FLUID_FALLBACK_MAX_PARTICLES 640u
 /*****************************************/
 /* Display + SD on the FeatherS3's default SPI (SCK 36 / MOSI 35 / MISO 37, variant defaults), the
  * same shared-bus path as the ProS3 (SPI.begin() in sdpark_boot, no DSP_HSPI / SPI2). */

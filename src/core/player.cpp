@@ -73,6 +73,8 @@ void Player::init() {
   // Ensure pins used in setOutputPins() are configured before first write.
   if (REAL_LEDBUILTIN != 255) pinMode(REAL_LEDBUILTIN, OUTPUT);
   if (MUTE_PIN != 255) pinMode(MUTE_PIN, OUTPUT);
+  if (BOOST_EN_PIN != 255) pinMode(BOOST_EN_PIN, OUTPUT);
+  if (AMP_EN_PIN != 255) pinMode(AMP_EN_PIN, OUTPUT);
   setOutputPins(false);
   delay(50);
 #ifdef MQTT_ROOT_TOPIC
@@ -569,64 +571,145 @@ if (config.getMode() == PM_SDCARD && !isRunning() && _status == PLAYING) {
 #endif*/
 }
 
+static int audioRailsBoostPin() {
+  if (BOOST_EN_PIN != 255) return BOOST_EN_PIN;
+  return MUTE_PIN;
+}
+
+static int audioRailsAmpPin() {
+  const int amp = AMP_EN_PIN;
+  const int boost = audioRailsBoostPin();
+  if (amp == 255 || amp == boost) return 255;
+  return amp;
+}
+
+static void audioRailsWritePin(int pin, bool on, int onLevel) {
+  if (pin == 255 || pin < 0) return;
+  digitalWrite(pin, on ? onLevel : (onLevel == HIGH ? LOW : HIGH));
+}
+
+static void audioRailsHoldDis(int pin) {
+  if (pin == 255 || pin < 0) return;
+  gpio_hold_dis((gpio_num_t)pin);
+}
+
+static void audioRailsHoldEn(int pin) {
+  if (pin == 255 || pin < 0) return;
+  gpio_hold_en((gpio_num_t)pin);
+}
+
+static void audioRailsDelayMs(uint32_t ms) {
+  if (!ms) return;
+  if (xTaskGetSchedulerState() == taskSCHEDULER_RUNNING) {
+    vTaskDelay(pdMS_TO_TICKS(ms));
+  } else {
+    ets_delay_us(ms * 1000UL);
+  }
+}
+
+static bool s_audioRailsOn = false;
+
+// Drive the 5V boost and (if present) the amp enable. On: boost first, then amp after
+// AMP_EN_AFTER_BOOST_MS. Off: amp first, then boost after BOOST_OFF_AFTER_AMP_MS.
+// sequential=false is for early boot / hard-off: both rails go off immediately.
+static void audioRailsApply(bool on, bool sequential) {
+  const int boostPin = audioRailsBoostPin();
+  const int ampPin = audioRailsAmpPin();
+  if (boostPin == 255 && ampPin == 255) return;
+
+  if (on == s_audioRailsOn) {
+    // Still (re)write the levels so a first call after reset matches the flags.
+    if (on) {
+      audioRailsWritePin(boostPin, true, BOOST_EN_ON);
+      audioRailsWritePin(ampPin, true, AMP_EN_ON);
+    } else {
+      audioRailsWritePin(ampPin, false, AMP_EN_ON);
+      audioRailsWritePin(boostPin, false, BOOST_EN_ON);
+    }
+    return;
+  }
+
+  if (on) {
+    boostprobe_beforeOn();
+    audioRailsWritePin(boostPin, true, BOOST_EN_ON);
+    if (sequential && ampPin != 255) audioRailsDelayMs(AMP_EN_AFTER_BOOST_MS);
+    audioRailsWritePin(ampPin, true, AMP_EN_ON);
+  } else {
+    audioRailsWritePin(ampPin, false, AMP_EN_ON);
+    if (sequential && ampPin != 255 && boostPin != 255) audioRailsDelayMs(BOOST_OFF_AFTER_AMP_MS);
+    audioRailsWritePin(boostPin, false, BOOST_EN_ON);
+  }
+  s_audioRailsOn = on;
+  DSPLOG("RAILS boost GPIO%d=%s amp GPIO%d=%s",
+         boostPin, on ? "ON" : "OFF", ampPin, on ? "ON" : "OFF");
+  Serial.printf("[BTC] rails %s boost=GPIO%d amp=GPIO%d\n",
+                on ? "ON" : "OFF", boostPin, ampPin);
+}
+
+void player_audioRailsEarlyOff() {
+  const int boostPin = audioRailsBoostPin();
+  const int ampPin = audioRailsAmpPin();
+  for (int pin : {boostPin, ampPin}) {
+    if (pin == 255 || pin < 0) continue;
+    gpio_hold_dis((gpio_num_t)pin);
+    gpio_set_direction((gpio_num_t)pin, GPIO_MODE_OUTPUT);
+    const int onLevel = (pin == ampPin) ? AMP_EN_ON : BOOST_EN_ON;
+    gpio_set_level((gpio_num_t)pin, onLevel == HIGH ? 0 : 1);
+  }
+  s_audioRailsOn = false;
+}
+
 void Player::setOutputPins(bool isPlaying) {
   if(REAL_LEDBUILTIN!=255) digitalWrite(REAL_LEDBUILTIN, LED_INVERT?!isPlaying:isPlaying);
-  bool _ml = false;
-  // Boost/amp stays ON continuously once the ProS3 I2S has carried audio in a playback mode
+  // Boost/amp stays ON continuously once I2S has carried audio in a playback mode
   // ("armed"); track start/stop/end no longer toggle it (each edge glitched the shared SPI bus:
   // SD crc errors + white screens). It only goes OFF on BT handover, output=headphones,
   // deep sleep / restart (player_boostHardOff).
   static bool s_ampArmed = false;
+  bool wantOn = false;
 #if defined(BT_COMPANION_ENABLE) && (BT_COMPANION_ENABLE != 0)
-  // BT receive: HiGrow drives I2S; keep 5V DAC rail (MUTE_PIN) on even though player is stopped.
-  // Only once the HiGrow has confirmed it is I2S master (plus a settle delay); otherwise the
+  // BT receive: companion drives I2S; keep the 5V rail and amp on even though player is stopped.
+  // Only once it has confirmed it is I2S master (plus a settle delay); otherwise the
   // amp enables onto a floating/unsettled bus and pops (boot, handover).
   if (config.getMode() == PM_BLUETOOTH) {
-    s_ampArmed = false;   // bus belongs to the HiGrow; re-arm only after ProS3 playback restarts
-    _ml = btcompanion_rxBusReady() ? !MUTE_VAL : MUTE_VAL;
+    s_ampArmed = false;   // bus belongs to the companion; re-arm only after playback restarts
+    wantOn = btcompanion_rxBusReady();
   } else if (btcompanion_rxActive()) {
-    // Leaving BT: HiGrow still owns/releases the bus. Keep the amp off until the ProS3 reclaims it.
+    // Leaving BT: companion still owns/releases the bus. Keep the rails off until we reclaim it.
     s_ampArmed = false;
-    _ml = MUTE_VAL;
+    wantOn = false;
   } else
 #endif
   if (MUTE_LOCK) {
-    _ml = !MUTE_VAL;
+    wantOn = true;
   } else if (_speakerForceMuted) {
-    _ml = MUTE_VAL;
+    wantOn = false;
   } else {
     if (isPlaying) s_ampArmed = true;          // first playback => I2S running: arm
-    _ml = s_ampArmed ? !MUTE_VAL : MUTE_VAL;
+    wantOn = s_ampArmed;
   }
-  if (MUTE_PIN != 255) {
-#if defined(BT_COMPANION_ENABLE) && (BT_COMPANION_ENABLE != 0)
-    static uint8_t s_lastBoostLvl = 255;
-    if (s_lastBoostLvl != (uint8_t)_ml) {
-      s_lastBoostLvl = (uint8_t)_ml;
-      if (_ml != MUTE_VAL) boostprobe_beforeOn();   // VBAT / LOW_BAT dip diagnostic
-      DSPLOG("BOOST GPIO%d -> %s", (int)MUTE_PIN, _ml == MUTE_VAL ? "OFF" : "ON");
-      Serial.printf("[BTC] GPIO%d DAC boost=%s (mode=%d playing=%d forceMute=%d)\n",
-                    (int)MUTE_PIN, _ml == MUTE_VAL ? "OFF" : "ON",
-                    (int)config.getMode(), isPlaying ? 1 : 0, _speakerForceMuted ? 1 : 0);
-    }
-#endif
-    digitalWrite(MUTE_PIN, _ml);
+  if (wantOn != s_audioRailsOn) {
+    Serial.printf("[BTC] rails %s (mode=%d playing=%d forceMute=%d)\n",
+                  wantOn ? "ON" : "OFF",
+                  (int)config.getMode(), isPlaying ? 1 : 0, _speakerForceMuted ? 1 : 0);
   }
+  audioRailsApply(wantOn, true);
 }
 
-// Drive the amp/boost enable (MUTE_PIN) off immediately; optionally latch it through deep sleep.
+// Drive the amp, then the boost, off immediately; optionally latch them through deep sleep.
 void player_boostHardOff(bool holdThroughSleep) {
-#if MUTE_PIN != 255
-  gpio_hold_dis((gpio_num_t)MUTE_PIN);
-  pinMode(MUTE_PIN, OUTPUT);
-  digitalWrite(MUTE_PIN, MUTE_VAL);
+  const int boostPin = audioRailsBoostPin();
+  const int ampPin = audioRailsAmpPin();
+  audioRailsHoldDis(boostPin);
+  audioRailsHoldDis(ampPin);
+  if (boostPin != 255) pinMode(boostPin, OUTPUT);
+  if (ampPin != 255) pinMode(ampPin, OUTPUT);
+  audioRailsApply(false, false);
   if (holdThroughSleep) {
-    gpio_hold_en((gpio_num_t)MUTE_PIN);
-    gpio_deep_sleep_hold_en();
+    audioRailsHoldEn(boostPin);
+    audioRailsHoldEn(ampPin);
+    if (boostPin != 255 || ampPin != 255) gpio_deep_sleep_hold_en();
   }
-#else
-  (void)holdThroughSleep;
-#endif
 }
 
 void Player::setSpeakerForceMuted(bool v) {

@@ -47,14 +47,12 @@
 #define TFT_ROTATION 2
 /* TFT_ROTATION is the BASE rotation: web "flip screen" adds 2, MPU auto-rotate adds quarter turns. */
 /* MPU6050 auto-rotate, all four directions (square panel reuses the 240x240 layout), own bus Wire1.
- * SDA IO3, SCL IO43, VCC 3V3, GND. IO43 = U0TXD: the console is USB CDC, but the ROM bootloader
- * still prints its reset banner on it, so SCL toggles for a moment at reset (harmless, the MPU
- * ignores it; the pin is handed to I2C when Wire1 starts). IO3 = JTAG-source strap, only read
- * if the eFuse selects it; the module pull-ups are harmless. Buttons A/X/Y/B are remapped so the
- * role follows the screen corner. Axis/direction calibration needs a bench check. */
+ * SDA GPIO8, SCL GPIO9 (FeatherS3 default I2C / horizontal STEMMA QT, LDO1). Own bus Wire1
+ * still, so nothing else has to share the MPU. Buttons A/X/Y/B are remapped so the role follows
+ * the screen corner. Axis/direction calibration needs a bench check. */
 #define ORIENT_ENABLE        1
-#define ORIENT_SDA           3
-#define ORIENT_SCL           43
+#define ORIENT_SDA           8
+#define ORIENT_SCL           9
 #define ORIENT_ALL_FOUR      1
 #define ORIENT_REMAP_BUTTONS 1
 #define ORIENT_AXIS_SWAP     0
@@ -99,18 +97,22 @@
 
 /* BT companion (NodeMCU-32S 38-pin running BT-A2DP-Source-HiGrow env nodemcu32s_bt_companion):
  * A2DP receive (phone -> speaker, I2S bus handover like the ProS3) and send (speaker -> BT amp).
- * Pins chosen 2026-10-24. UART1 on GPIO15/16 (the vertical STEMMA QT pads), NOT the UART0 pads 43/44:
- * the S3 ROM prints its boot log on 43, which would spray the Node's RX (and glitch EN/IO0).
- * Node EN / IO0 are open-drain (driven low or released) so the S3 can reset the Node and flash it
- * through the FeatherS3 USB port (src/core/node_flash.cpp, /set?nodeflash=1). */
+ * UART is UART1 (GPIO matrix) on the UART0 pads: TX GPIO43 -> Node RX GPIO16, RX GPIO44 <- Node TX
+ * GPIO17. The console stays USB CDC. The S3 ROM still prints its reset banner on GPIO43, so the
+ * Node will see a brief burst of 115200 baud junk on every Feather reset (same as the ProS3/HiGrow
+ * link); EN/IO0 are not on 43/44, so that burst cannot glitch them. Node EN / IO0 are open-drain
+ * (driven low or released) so the S3 can reset the Node and flash it through the FeatherS3 USB
+ * port (src/core/node_flash.cpp, /set?nodeflash=1). Those moved off 8/9 when the MPU took the
+ * STEMMA QT I2C pins: EN is GPIO16, IO0 is GPIO15 (the vertical STEMMA pads; logic only, do not
+ * power the Node from 3V3_2). */
 #define BT_COMPANION_ENABLE 1
 #define BT_COMPANION_UART_PORT 1
 #define BT_COMPANION_UART_BAUD 115200
-#define BT_COMPANION_UART_TX   15   /* -> Node RX2 GPIO16 */
-#define BT_COMPANION_UART_RX   16   /* <- Node TX2 GPIO17 */
+#define BT_COMPANION_UART_TX   43   /* -> Node RX2 GPIO16 */
+#define BT_COMPANION_UART_RX   44   /* <- Node TX2 GPIO17 */
 #define BT_COMPANION_WAKE_PIN  7    /* -> Node WAKE GPIO33 (EXT0, active high) */
-#define BT_COMPANION_NODE_EN_PIN   9   /* -> Node EN (reset), open-drain, active low */
-#define BT_COMPANION_NODE_BOOT_PIN 8   /* -> Node IO0 (boot), open-drain, low = download mode */
+#define BT_COMPANION_NODE_EN_PIN   16  /* -> Node EN (reset), open-drain, active low */
+#define BT_COMPANION_NODE_BOOT_PIN 15  /* -> Node IO0 (boot), open-drain, low = download mode */
 #define BT_COMPANION_WAKE_PULSE_MS 600
 #define BT_RX_VOL_GAIN_PCT 100
 #define BT_COMPANION_SINK_NAME "HiFi-IIS"
@@ -138,17 +140,34 @@
 
 /********************************************/
 #define BIAMP_ENABLE 0          /* software DSP bi-amp — off (hardware bi-amp via L/R amp) */
-/* AMP_EN = the 5 V / amp enable: FeatherS3 GPIO44 (HIGH = on). It goes to HAT pin 22 (BCM25, Pimoroni:
- * amp enable, 3.3 V logic) and/or the gate of the MOSFET that switches the Pololu 5 V boost converter.
- * Same logic as the ProS3 boost enable (MUTE_PIN): LOW at reset, while stopped, on BT handover and
- * before deep sleep (held low through sleep); HIGH once playback has started and while the BT
- * companion is feeding I2S. GPIO44 is an input at reset (no ROM log on it, unlike 43), so with a
- * gate pull-down on the MOSFET the 5 V stays off until the firmware enables it.
- * Override the pin with -DAMP_EN_PIN=<gpio>, or 255 to disable. Not a strapping (0,3,45,46) or USB (19,20) pin. */
-#ifndef AMP_EN_PIN
-  #define AMP_EN_PIN 44
+/* 5 V boost enable (Pololu has no EN pin; Cain switches it with a MOSFET or similar).
+ * Active HIGH = boost on, LOW = shutdown. Tie the pin to GND with 1k so it stays off at reset
+ * (GPIO is an input until the early constructor drives it LOW). Override with -DBOOST_EN_PIN=<gpio>,
+ * or 255 to disable. GPIO3 is a JTAG-source strap, but only if that eFuse is set (UM default is not);
+ * this pin previously carried MPU SDA. Not 8/9 (MPU), 43/44 (UART), or USB/strapping 0/19/20/45/46. */
+#ifndef BOOST_EN_PIN
+  #define BOOST_EN_PIN 3
 #endif
-#define MUTE_PIN  AMP_EN_PIN
+#ifndef BOOST_EN_ON
+  #define BOOST_EN_ON  HIGH
+#endif
+/* Pirate Audio 3W amp / DAC enable: HAT pin 22 (BCM25). Pimoroni: "must be driven high to enable
+ * the DAC." The MAX98357A SD_MODE pin has an internal pulldown, so the amp stays off if the line
+ * floats at reset. Active HIGH (AMP_EN_ON). The onboard blue LED is also on GPIO13, so it lights
+ * while the amp is enabled. Override with -DAMP_EN_PIN=<gpio> / -DAMP_EN_ON=LOW, or 255 to disable.
+ * Sequencing (src/core/player.cpp): boost on, wait AMP_EN_AFTER_BOOST_MS, then amp on; amp off
+ * first when shutting down. */
+#ifndef AMP_EN_PIN
+  #define AMP_EN_PIN 13
+#endif
+#ifndef AMP_EN_ON
+  #define AMP_EN_ON  HIGH
+#endif
+#ifndef AMP_EN_AFTER_BOOST_MS
+  #define AMP_EN_AFTER_BOOST_MS  80
+#endif
+/* GPIO44 is UART RX only. Do not reuse the old single MUTE/boost pin. */
+#define MUTE_PIN  255
 #define MUTE_VAL  LOW
 /********************************************/
 

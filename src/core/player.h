@@ -21,6 +21,8 @@ struct playerRequestParams_t
 enum plStatus_e : uint8_t{ PLAYING = 1, STOPPED = 2 };
 
 void player_boostHardOff(bool holdThroughSleep);
+/* GPIO only; safe from a static constructor. Both rails off, sleep holds released. */
+void player_audioRailsEarlyOff();
 
 class Player: public Audio {
   private:

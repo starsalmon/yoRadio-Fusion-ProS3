@@ -352,6 +352,27 @@ The connection tables are located here https://github.com/e2002/yoradio#connecti
 #ifndef MUTE_LOCK
   #define MUTE_LOCK      false  // for vs1053 Shield rev2 - lock MUTE_PIN to !MUTE_VAL
 #endif
+/* Optional split 5V-boost / amp enables. Boards that only have MUTE_PIN (ProS3) keep that
+ * single-pin path: BOOST_EN_PIN defaults to MUTE_PIN and BOOST_EN_ON is the opposite of MUTE_VAL.
+ * AMP_EN_PIN 255 means no separate amp line. April's speaker defines both pins in its board header. */
+#ifndef BOOST_EN_PIN
+  #define BOOST_EN_PIN   MUTE_PIN
+#endif
+#ifndef BOOST_EN_ON
+  #define BOOST_EN_ON    ((MUTE_VAL) == LOW ? HIGH : LOW)
+#endif
+#ifndef AMP_EN_PIN
+  #define AMP_EN_PIN     255
+#endif
+#ifndef AMP_EN_ON
+  #define AMP_EN_ON      HIGH
+#endif
+#ifndef AMP_EN_AFTER_BOOST_MS
+  #define AMP_EN_AFTER_BOOST_MS  80
+#endif
+#ifndef BOOST_OFF_AFTER_AMP_MS
+  #define BOOST_OFF_AFTER_AMP_MS  20
+#endif
 #ifndef BRIGHTNESS_PIN
   #define BRIGHTNESS_PIN 255   // BRIGHTNESS Pin
 #endif

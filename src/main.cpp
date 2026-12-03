@@ -109,13 +109,11 @@ void setupOTA(){
 extern IRrecv         irrecv;
 extern decode_results irResults;
 
-// Amp/boost enable (GPIO39 on ProS3) low as early as possible: runs during C++ static init,
-// well before setup(). Releases any deep-sleep hold while keeping the level low.
-#if MUTE_PIN != 255
+// Amp/boost enables low as early as possible: runs during C++ static init, well before setup().
+// Releases any deep-sleep hold while keeping both rails off (April: BOOST_EN + AMP_EN; ProS3: MUTE_PIN).
+#if (MUTE_PIN != 255) || (BOOST_EN_PIN != 255) || (AMP_EN_PIN != 255)
 static void __attribute__((constructor)) yoradio_early_boost_off() {
-  gpio_set_direction((gpio_num_t)MUTE_PIN, GPIO_MODE_OUTPUT);
-  gpio_set_level((gpio_num_t)MUTE_PIN, MUTE_VAL == HIGH ? 1 : 0);
-  gpio_hold_dis((gpio_num_t)MUTE_PIN);
+  player_audioRailsEarlyOff();
   // SD_CS / TFT_CS / TFT_RST have no external pull-ups: stop them floating from reset.
   // LDO2 (TFT/SD supply) is still off here, so only weak internal pull-ups (no back-powering
   // the unpowered parts through a hard HIGH); they are driven HIGH right after LDO2 is enabled.
@@ -127,12 +125,12 @@ static void __attribute__((constructor)) yoradio_early_boost_off() {
   }
 }
 static void yoradio_boost_off_on_restart() {
-  gpio_set_level((gpio_num_t)MUTE_PIN, MUTE_VAL == HIGH ? 1 : 0);
+  player_audioRailsEarlyOff();
 }
 #endif
 
 void setup() {
-#if MUTE_PIN != 255
+#if (MUTE_PIN != 255) || (BOOST_EN_PIN != 255) || (AMP_EN_PIN != 255)
   player_boostHardOff(false);
   esp_register_shutdown_handler(yoradio_boost_off_on_restart);   // ESP.restart()/OTA
 #endif

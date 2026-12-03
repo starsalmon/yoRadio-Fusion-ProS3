@@ -146,7 +146,7 @@ static void runBridge() {
 }
 
 void nodeflash_boot() {
-  ldo2_initOn();                               // Node (if on 3V3_2) starts booting as early as we can
+  // Normal boot: leave LDO2 off (April). Only the flash-bridge path powers the Node.
   if (kNodeEnPin != 255) nodeLine(kNodeEnPin, false);
   nodeLine(BT_COMPANION_NODE_BOOT_PIN, false);
   const uint32_t m = s_nodeflashMagic;

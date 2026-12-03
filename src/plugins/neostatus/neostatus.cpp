@@ -1,4 +1,5 @@
 #include "neostatus.h"
+#include "../../core/ldo2ctrl.h"
 
 #include "../../core/options.h"
 
@@ -878,7 +879,22 @@ public:
     gpio_hold_dis((gpio_num_t)MODE_BUTTON_LED_PIN);
 #endif
 
+#if defined(YORADIO_BOARD_APRILS_SPEAKER)
+    // Onboard pixel is powered from LDO2, which is off until BT / nodeflash.
+    // Do not begin()/show() (that drives GPIO40) while the rail is down.
+    if (!ldo2_isOn()) {
+      if (NEO_STATUS_PIN != 255) {
+        gpio_hold_dis((gpio_num_t)NEO_STATUS_PIN);
+        gpio_reset_pin((gpio_num_t)NEO_STATUS_PIN);
+        pinMode(NEO_STATUS_PIN, INPUT);
+        gpio_set_pull_mode((gpio_num_t)NEO_STATUS_PIN, GPIO_FLOATING);
+      }
+      _pxStarted = false;
+      return;
+    }
+#endif
     _px.begin();
+    _pxStarted = true;
     const uint8_t capPct = config.store.neoStatusBrightnessPct;
     const uint8_t baseBr = (uint8_t)((uint16_t)NEO_STATUS_BRIGHTNESS * (uint16_t)capPct / 100u);
     _px.setBrightness(baseBr);
@@ -1096,6 +1112,17 @@ public:
 
     // Prevent any subsequent ticks from re-lighting LEDs before deep sleep starts.
     _deepSleepArmed = true;
+#if defined(YORADIO_BOARD_APRILS_SPEAKER)
+    if (NEO_STATUS_PIN != 255) {
+      gpio_hold_dis((gpio_num_t)NEO_STATUS_PIN);
+      gpio_reset_pin((gpio_num_t)NEO_STATUS_PIN);
+      pinMode(NEO_STATUS_PIN, INPUT);
+      gpio_set_pull_mode((gpio_num_t)NEO_STATUS_PIN, GPIO_FLOATING);
+    }
+    _pxStarted = false;
+    if (_taskHandle) vTaskSuspend(_taskHandle);
+    return;
+#endif
 
     // Force mode/power button LED off and hold it for deep sleep.
 #if (MODE_BUTTON_LED_PIN != 255)
@@ -1196,11 +1223,36 @@ public:
       pinMode(MODE_BUTTON_LED_PIN, OUTPUT);
       digitalWrite(MODE_BUTTON_LED_PIN, (MODE_BUTTON_LED_ACTIVE_HIGH ? LOW : HIGH));
 #endif
+#if defined(YORADIO_BOARD_APRILS_SPEAKER)
+      // High-Z: do not drive GPIO40 while LDO2 may already be off (back-powering).
+      gpio_hold_dis((gpio_num_t)NEO_STATUS_PIN);
+      gpio_reset_pin((gpio_num_t)NEO_STATUS_PIN);
+      pinMode(NEO_STATUS_PIN, INPUT);
+      gpio_set_pull_mode((gpio_num_t)NEO_STATUS_PIN, GPIO_FLOATING);
+#else
       ledcDetach((uint8_t)NEO_STATUS_PIN);
       pinMode(NEO_STATUS_PIN, OUTPUT);
       digitalWrite(NEO_STATUS_PIN, LOW);
+#endif
       return;
     }
+#if defined(YORADIO_BOARD_APRILS_SPEAKER)
+    if (!ldo2_isOn()) {
+      if (_pxStarted || NEO_STATUS_PIN != 255) {
+        gpio_hold_dis((gpio_num_t)NEO_STATUS_PIN);
+        gpio_reset_pin((gpio_num_t)NEO_STATUS_PIN);
+        pinMode(NEO_STATUS_PIN, INPUT);
+        gpio_set_pull_mode((gpio_num_t)NEO_STATUS_PIN, GPIO_FLOATING);
+        _pxStarted = false;
+      }
+      return;
+    }
+    if (!_pxStarted) {
+      _px.begin();
+      _px.clear();
+      _pxStarted = true;
+    }
+#endif
     const uint32_t now = millis();
     if (!_loopSeen) {
       _loopSeen = true;
@@ -1538,6 +1590,7 @@ private:
   TaskHandle_t _taskHandle = nullptr;
   SemaphoreHandle_t _mtx = nullptr;
   bool _deepSleepArmed = false;
+  bool _pxStarted = false;
 
   struct Guard {
     SemaphoreHandle_t h = nullptr;

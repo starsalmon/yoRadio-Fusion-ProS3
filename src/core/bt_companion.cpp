@@ -4,6 +4,7 @@
 #include "display.h"
 #include "config.h"
 #include "ldo2ctrl.h"
+#include "driver/gpio.h"
 
 #if defined(BT_COMPANION_ENABLE) && (BT_COMPANION_ENABLE != 0)
 
@@ -128,6 +129,9 @@ static void sendLine(const char *s);
 static void wakePulse();
 static void companionPowerCycle();
 static void sendSleepLine();
+static bool aprilRailOnAndPong();
+static void aprilRailOff();
+static bool waitForPong(uint32_t timeoutMs);
 
 static void rxHandoverAdvance() {
   const uint32_t now = millis();
@@ -259,6 +263,9 @@ static void rxHandoverAdvance() {
       if (s_gotBusReleased) {
         s_gotBusReleased = false;
         sendSleepLine();
+#if BTC_NODE_POWER_GATED
+        aprilRailOff();
+#endif
         s_rxActive = false;
         s_rxMuted = false;
         s_rxMasterAtMs = 0;
@@ -272,6 +279,9 @@ static void rxHandoverAdvance() {
       } else if ((uint32_t)(now - s_rxStepAtMs) >= 4000u) {
         Serial.println("[BT2] RX exit: BUS_HIGROW_RELEASED timeout");
         sendSleepLine();
+#if BTC_NODE_POWER_GATED
+        aprilRailOff();
+#endif
         s_rxActive = false;
         s_rxMuted = false;
         s_rxMasterAtMs = 0;
@@ -494,7 +504,9 @@ static void wakePulse() {
 static void companionPowerCycle() {
 #if BTC_NODE_POWER_GATED
   Serial.println("[BTC] Node power-cycle (LDO2 3V3_2)");
+  aprilParkBus();
   ldo2_powerCycle(150, 400);
+  aprilUartAttach();
 #endif
 }
 
@@ -507,8 +519,77 @@ static void sendSleepLine() {
 #endif
 }
 
+static bool s_uartUp = false;
+
+static void aprilParkBus() {
+#if BTC_NODE_POWER_GATED
+  if (s_uartUp) {
+    s_btUart.end();
+    s_uartUp = false;
+  }
+  auto hz = [](int pin) {
+    if (pin == 255 || pin < 0) return;
+    gpio_hold_dis((gpio_num_t)pin);
+    gpio_reset_pin((gpio_num_t)pin);
+    pinMode(pin, INPUT);
+    gpio_set_pull_mode((gpio_num_t)pin, GPIO_FLOATING);
+  };
+  hz(BT_COMPANION_UART_TX);   // would idle HIGH and back-power the Node
+  hz(BT_COMPANION_UART_RX);
+  hz(BT_COMPANION_NODE_BOOT_PIN);
+#if defined(BUILTIN_NEOPIXEL_PIN)
+  hz(BUILTIN_NEOPIXEL_PIN);
+#endif
+  hz(15);
+  hz(16);
+#endif
+}
+
+static void aprilUartAttach() {
+#if BTC_NODE_POWER_GATED
+  if (s_uartUp) return;
+  s_btUart.begin(BT_COMPANION_UART_BAUD, SERIAL_8N1, BT_COMPANION_UART_RX, BT_COMPANION_UART_TX);
+  s_uartUp = true;
+  delay(20);
+#endif
+}
+
+static void aprilRailOff() {
+#if BTC_NODE_POWER_GATED
+  aprilParkBus();
+  ldo2_set(false);
+  Serial.println("[BTC] LDO2 OFF (Node unpowered)");
+#endif
+}
+
+static bool aprilRailOnAndPong() {
+#if BTC_NODE_POWER_GATED
+  if (!ldo2_isOn()) {
+    aprilParkBus();
+    ldo2_set(true);
+    Serial.println("[BTC] LDO2 ON (Node booting)");
+    delay(500);  // cold boot, UART up after ~300 ms + init
+  }
+  aprilUartAttach();
+  sendLine("PING");
+  if (waitForPong(800)) return true;
+  for (int i = 0; i < 6; i++) {
+    delay(300);
+    sendLine("PING");
+    if (waitForPong(500)) return true;
+  }
+  Serial.println("[BTC] no PONG, cycling LDO2");
+  companionPowerCycle();
+  sendLine("PING");
+  return waitForPong(1000);
+#else
+  return true;
+#endif
+}
+
 static void sendLine(const char *s) {
   if (!s) return;
+  if (!s_uartUp) return;
   if (strcmp(s, "STATUS") != 0) {
     Serial.printf("[BTC->] %s\n", s);
   }
@@ -527,6 +608,9 @@ void btcompanion_forceSleep() {
   sendLine("DISCONNECT");
   delay(80);
   sendSleepLine();
+#if BTC_NODE_POWER_GATED
+  aprilRailOff();
+#endif
 }
 
 static bool waitForUartContains(const char *needle, uint32_t timeoutMs) {
@@ -565,12 +649,14 @@ void btcompanion_init() {
     digitalWrite(BT_COMPANION_WAKE_PIN, LOW);
   }
 #if BTC_NODE_POWER_GATED
-  ldo2_initOn();
-#endif
-
+  aprilRailOff();  // LDO2 off, UART TX / IO0 / NeoPixel high-Z
+  s_lastPongMs = millis();
+#else
   s_btUart.begin(BT_COMPANION_UART_BAUD, SERIAL_8N1, BT_COMPANION_UART_RX, BT_COMPANION_UART_TX);
+  s_uartUp = true;
   delay(30);
   s_lastPongMs = millis();
+#endif
 
   // Default behavior: keep BT output disabled until user toggles it.
   // If the companion ESP32 is currently awake, ask it to sleep.
@@ -673,11 +759,17 @@ void btcompanion_setEnabled(bool enable) {
     s_lastBlinkReqMs = 0;
     s_link = BtCompanionLinkState::SEARCHING;
     display.putRequest(DRAWVOL);
+#if BTC_NODE_POWER_GATED
+    if (!aprilRailOnAndPong()) {
+      Serial.println("[BT2] Node did not PONG after LDO2 on");
+    }
+#else
     wakePulse();
     // Give the companion time to boot UART, then handshake.
     delay(250);
     sendLine("PING");
     (void)waitForPong(800);
+#endif
     // Ask the companion for its current state first. If it's already connected, don't
     // tear it down: some speakers are sensitive to disconnect/reconnect churn.
     sendLine("STATUS");
@@ -713,10 +805,13 @@ void btcompanion_setEnabled(bool enable) {
   } else {
     s_link = BtCompanionLinkState::OFF;
     display.putRequest(DRAWVOL);
-    // Best-effort clean disconnect then sleep (no-op SLEEP when the Node is LDO2-gated).
+    // Best-effort clean disconnect, then cut LDO2 (April) or SLEEP (HiGrow).
     sendLine("DISCONNECT");
     delay(150);
     sendSleepLine();
+#if BTC_NODE_POWER_GATED
+    aprilRailOff();
+#endif
   }
 }
 
@@ -979,7 +1074,13 @@ void btcompanion_enterRxMode(const char* localName) {
     s_lastStatusMs = 0;
   }
 
+#if BTC_NODE_POWER_GATED
+  if (!aprilRailOnAndPong()) {
+    Serial.println("[BT2] RX: Node did not PONG after LDO2 on");
+  }
+#else
   wakePulse();
+#endif
   s_rxStep = RxHandoverStep::EnterWake;
   s_rxStepAtMs = millis();
   display.putRequest(DRAWVOL);

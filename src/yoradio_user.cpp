@@ -3,6 +3,7 @@
 #include "core/options.h"
 #include "../myoptions.h"
 #include "battery/battery.h"
+#include "core/ldo2ctrl.h"
 #include <Adafruit_NeoPixel.h>
 
 #ifndef BUILTIN_NEOPIXEL_BOOT_BRIGHTNESS
@@ -59,9 +60,15 @@ void yoradio_on_setup() {
     // UM ProS3 / FeatherS3 hardware init (LDO2 + CS lines). Guarded so this repo can be built on other boards.
     #if defined(ARDUINO_PROS3) || defined(ARDUINO_FEATHERS3)
       #if defined(LDO2_ENABLE) && (LDO2_ENABLE != 255)
+#if defined(YORADIO_BOARD_APRILS_SPEAKER)
+        // April: LDO2 stays off until BT / nodeflash. TFT/SD are on LDO1, so CS can still go HIGH.
+        ldo2_initOff();
+        Serial.println(">>> LDO2 (3V3_2) off until BT companion / nodeflash <<<");
+#else
         pinMode(LDO2_ENABLE, OUTPUT);
         digitalWrite(LDO2_ENABLE, HIGH);   // enable LDO2 (3V3_AUX)
-        // Now that TFT/SD are powered, hold their CS/RST lines firmly HIGH (no ext pull-ups).
+#endif
+        // Hold TFT/SD CS/RST firmly HIGH (no ext pull-ups).
         #if defined(SDC_CS) && (SDC_CS != 255)
           pinMode(SDC_CS, OUTPUT);  digitalWrite(SDC_CS, HIGH);
         #endif
@@ -71,7 +78,9 @@ void yoradio_on_setup() {
         #if defined(TFT_RST) && (TFT_RST != 255)
           pinMode(TFT_RST, OUTPUT); digitalWrite(TFT_RST, HIGH);
         #endif
+#if !defined(YORADIO_BOARD_APRILS_SPEAKER)
         Serial.println(">>> LDO2 (3V3_AUX) enabled! <<<");
+#endif
       #endif
 
       #if defined(RF_SWITCH) && (RF_SWITCH != 255) && \

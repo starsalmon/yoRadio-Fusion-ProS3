@@ -111,23 +111,37 @@ extern IRrecv         irrecv;
 extern decode_results irResults;
 
 #if defined(YORADIO_BOARD_APRILS_SPEAKER)
-// u.FL + LDO2 as early as possible, before setup() / WiFi init. Not gated on AMP/BOOST pins.
-// Re-asserted in yoradio_on_setup() (RF) and nodeflash_boot() (LDO2).
+// u.FL as early as possible, before setup() / WiFi init. LDO2 stays OFF until BT or nodeflash.
 static void __attribute__((constructor)) yoradio_early_april_hw() {
   #if defined(RF_SWITCH) && (RF_SWITCH != 255) && defined(APRIL_USE_EXTERNAL_ANTENNA) && (APRIL_USE_EXTERNAL_ANTENNA)
     gpio_hold_dis((gpio_num_t)RF_SWITCH);
     gpio_set_direction((gpio_num_t)RF_SWITCH, GPIO_MODE_OUTPUT);
     gpio_set_level((gpio_num_t)RF_SWITCH, 1);  // HIGH = u.FL
   #endif
-  // Node IO0 (BOOT pin): release / high-Z before 3V3_2 comes on so the Node boots its app,
-  // not the ROM loader. Open-drain: never push-pull HIGH. gpio_hold_dis in case a prior
-  // deep-sleep hold was left on this pad (it used to be the wake output).
-  #if defined(BT_COMPANION_NODE_BOOT_PIN) && (BT_COMPANION_NODE_BOOT_PIN != 255)
-    gpio_hold_dis((gpio_num_t)BT_COMPANION_NODE_BOOT_PIN);
-    gpio_set_direction((gpio_num_t)BT_COMPANION_NODE_BOOT_PIN, GPIO_MODE_INPUT);
-    gpio_set_pull_mode((gpio_num_t)BT_COMPANION_NODE_BOOT_PIN, GPIO_FLOATING);
-  #endif
-  ldo2_initOn();  // Node on 3V3_2 starts booting; NeoPixel rail on
+  // High-Z any pad that can back-power the unpowered Node / LDO2 rail, then hold LDO2 off.
+  // UART TX idles high; NeoPixel data / STEMMA 15-16 / Node IO0 must not be driven high.
+  auto hz = [](int pin) {
+    if (pin == 255 || pin < 0) return;
+    gpio_hold_dis((gpio_num_t)pin);
+    gpio_reset_pin((gpio_num_t)pin);
+    gpio_set_direction((gpio_num_t)pin, GPIO_MODE_INPUT);
+    gpio_set_pull_mode((gpio_num_t)pin, GPIO_FLOATING);
+  };
+#if defined(BT_COMPANION_UART_TX)
+  hz(BT_COMPANION_UART_TX);
+#endif
+#if defined(BT_COMPANION_UART_RX)
+  hz(BT_COMPANION_UART_RX);
+#endif
+#if defined(BT_COMPANION_NODE_BOOT_PIN)
+  hz(BT_COMPANION_NODE_BOOT_PIN);
+#endif
+#if defined(BUILTIN_NEOPIXEL_PIN)
+  hz(BUILTIN_NEOPIXEL_PIN);
+#endif
+  hz(15);  // vertical STEMMA, unused
+  hz(16);
+  ldo2_initOff();
 }
 #endif
 

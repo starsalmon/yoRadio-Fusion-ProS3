@@ -60,7 +60,7 @@ the same as the ProS3 (app0 at 0x10000, 5 MB per OTA slot). The current image us
 | BT UART1 TX -> Node RX2 (16) | | **43** | `BT_COMPANION_UART_TX` | UART0 TX pad, GPIO-matrixed as UART1. Console stays USB CDC. The ROM prints its reset banner here, so the Node sees a brief junk burst on every Feather reset (same as the ProS3/HiGrow link). |
 | BT UART1 RX <- Node TX2 (17) | | **44** | `BT_COMPANION_UART_RX` | UART0 RX pad; UART RX only, no longer a boost/amp pin |
 | BT wake -> Node 33 | | unused (**255**) | `BT_COMPANION_WAKE_PIN` | No EXT0 wake; the Node is power-gated by LDO2 (cold-boots when 3V3_2 comes on) |
-| Node 3V3 | | **3V3_2** (LDO2, GPIO39) | `LDO2_ENABLE` | Node is powered only from LDO2. On at boot, off in deep sleep. A power-cycle is the Node reset |
+| Node 3V3 | | **3V3_2** (LDO2, GPIO39) | `LDO2_ENABLE` | Node is powered only from LDO2. Off by default; on only during BT RX/TX and nodeflash. A power-cycle is the Node reset |
 | Node EN (reset) | | unused (**255**, was 16) | `BT_COMPANION_NODE_EN_PIN` | EN is not connected. GPIO16 (vertical STEMMA) is free |
 | Node IO0 (boot) | | **7** | `BT_COMPANION_NODE_BOOT_PIN` | open-drain, low only to enter the ROM loader, then cycle LDO2. Released / high-Z at boot so the Node's IO0 pull-up starts the app. On the long header (was GPIO15; Cain: cannot use 15) |
 | 5 V boost enable | | unused (**255**) | `BOOST_EN_PIN` | The panel needs 5 V, so the boost stays on and is not GPIO-driven. Override with `-DBOOST_EN_PIN=<gpio>` only if a shutdown pin is wired later |
@@ -132,9 +132,13 @@ GPIO15 is unused (vertical STEMMA only). GPIO44 is UART RX only (`MUTE_PIN` is 2
 - **LDO2 (GPIO39)** is an onsemi **NCP167BMX330TBG** 3.3 V, 700 mA LDO (FeatherS3[D] schematic
   `schematic-feathers3d-p1.pdf`; UM advertises 2× 700 mA). It powers the onboard RGB NeoPixel
   (GPIO40), the vertical STEMMA QT 3V3, and the Node. ALS (IO4) is on the main (LDO1) rail. The
-  HAT 3V3 / display stay on LDO1. LDO2 is turned on at boot (constructor + `yoradio_user.cpp`) and
-  driven LOW only in `doSleep` / `doSleepW` — never during normal playback (that would kill the
-  NeoPixel and the Node). `nodeflash` briefly cycles it (NeoPixel will blink off).
+  HAT 3V3 / display stay on LDO1. **LDO2 is off by default** and is turned on only while the BT
+  companion is needed (phone RX, or TX to BT headphones) and during `nodeflash`. After `MODE TX`
+  releases the I2S bus, or when leaving BT, LDO2 is cut. The NeoPixel is dark whenever LDO2 is
+  off; firmware does not drive GPIO40 (or STEMMA 15/16) high then. UART TX (GPIO43, would idle
+  high) and Node IO0 (GPIO7) are detached / high-Z while the Node is unpowered, so they cannot
+  back-power it. Shared I2S to the amp (GPIO 17/18/14) still runs during radio play and is also
+  wired to the Node — those lines cannot be parked without muting the speaker.
 - Node draw is typically ~80–150 mA idle and ~250–400 mA on Wi‑Fi/BT TX peaks, sometimes short
   spikes higher. 700 mA should have margin for the Node plus a few mA for the NeoPixel, but
   simultaneous Wi‑Fi+BT TX can approach the rating; a bulk capacitor on the Node 3V3 is wise, and

@@ -135,6 +135,9 @@ void setup() {
   esp_register_shutdown_handler(yoradio_boost_off_on_restart);   // ESP.restart()/OTA
 #endif
   Serial.begin(115200);
+#if defined(YORADIO_BOARD_APRILS_SPEAKER) && (AMP_EN_PIN == 255)
+  Serial.println("[AMP] AMP_EN_PIN not assigned: GPIO13 is the onboard LED, not a header pin, and no free non-strap header GPIO remains. Override with -DAMP_EN_PIN=<gpio>. Amp stays off.");
+#endif
   nodeflash_boot();   // no-op unless /set?nodeflash=1 asked for the Node flash bridge
 #ifdef YORADIO_HANG_DIAG
   hangdiag_boot();

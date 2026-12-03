@@ -11,7 +11,7 @@ not final, so **every pin below is PROPOSED** until it is wired and bench-tested
 | Part | Detail |
 |------|--------|
 | MCU | Unexpected Maker FeatherS3: ESP32-S3, 16 MB QSPI flash, 8 MB QSPI PSRAM, native USB (PlatformIO board `um_feathers3`) |
-| HAT | Pimoroni Pirate Audio 3W Amp: ST7789 240x240, 2x MAX98357A I2S DAC+amp (no MCLK; amp enable BCM25 pin 22, driven by FeatherS3 GPIO13 `AMP_EN`, active high), buttons A/B/X/Y |
+| HAT | Pimoroni Pirate Audio 3W Amp: ST7789 240x240, 2x MAX98357A I2S DAC+amp (no MCLK; amp enable BCM25 pin 22, `AMP_EN` active high — pin not yet assigned, see below), buttons A/B/X/Y |
 | microSD | Separate 3.3 V breakout on the display's SPI bus (SD park design, as on the ProS3) |
 | BT companion | Node ESP32 (NodeMCU-32S), pins assigned below (not yet bench-tested) |
 | 5 V | Pololu S13V10F5 (#4083) 5 V 1 A buck-boost from FeatherS3 BAT, feeds HAT pins 2/4 (and, proposed, the Node 5V) |
@@ -23,11 +23,13 @@ FeatherS3 references (Unexpected Maker):
 - Arduino variant: [`variants/um_feathers3/pins_arduino.h`](https://github.com/espressif/arduino-esp32/blob/master/variants/um_feathers3/pins_arduino.h)
 - UM helper library (VBAT/VBUS/LDO2): <https://github.com/UnexpectedMaker/esp32s3-arduino-helper> (`src/UMS3.h`)
 
-Fixed on the board (not free): IO2 VBAT sense (442k/160k divider, x3.7625), IO34 VBUS sense,
-IO39 LDO2 enable, IO40 RGB LED data (RGB powered from LDO2), IO19/20 USB D-/D+ (not on the header),
-IO0 BOOT button. IO4 is the onboard ALS (left unused). IO13 is the onboard blue LED, reused as
-`AMP_EN` (the LED follows the amp). Strapping pins on the header: 0 and 3 (GPIO3 is `BOOST_EN`;
-the JTAG-source strap is only read if that eFuse is set, which the UM default is not).
+Onboard only (UM 2024 pinout card — **not** on the long headers, do not wire to these as if they
+were header GPIOs): IO2 VBAT sense (442k/160k divider, x3.7625), IO34 VBUS sense, IO4 ambient
+light sensor, IO13 blue LED, IO39 LDO2 enable, IO40 RGB LED data (RGB powered from LDO2),
+IO19/20 USB D-/D+. Header pad 13 is LDO2 3V3 out, not GPIO13. Strapping pins on the header: IO0
+(BOOT button, pulled high) and IO3 (`BOOST_EN`; the JTAG-source strap is only read if that eFuse
+is set, which the UM default is not). IO15/IO16 are on the vertical STEMMA QT (LDO2) only, and
+only on board rev P7+ (P4 shares both STEMMA connectors on IO8/IO9).
 
 Flash layout: [`partitions/partition_16MB_ota_spiffs_bigspiffs.csv`](../partitions/partition_16MB_ota_spiffs_bigspiffs.csv),
 the same as the ProS3 (app0 at 0x10000, 5 MB per OTA slot). The current image uses 2,997,695 of
@@ -57,14 +59,43 @@ the same as the ProS3 (app0 at 0x10000, 5 MB per OTA slot). The current image us
 | BT UART1 TX -> Node RX2 (16) | | **43** | `BT_COMPANION_UART_TX` | UART0 TX pad, GPIO-matrixed as UART1. Console stays USB CDC. The ROM prints its reset banner here, so the Node sees a brief junk burst on every Feather reset (same as the ProS3/HiGrow link). |
 | BT UART1 RX <- Node TX2 (17) | | **44** | `BT_COMPANION_UART_RX` | UART0 RX pad; UART RX only, no longer a boost/amp pin |
 | BT wake -> Node 33 | | **7** | `BT_COMPANION_WAKE_PIN` | free GPIO |
-| Node EN (reset) | | **16** | `BT_COMPANION_NODE_EN_PIN` | open-drain, low = reset. Moved off GPIO9 (now MPU SCL). Vertical STEMMA pad; logic only, do not power the Node from 3V3_2 |
-| Node IO0 (boot) | | **15** | `BT_COMPANION_NODE_BOOT_PIN` | open-drain, low only to enter the ROM loader. Moved off GPIO8 (now MPU SDA) |
-| 5 V boost enable | | **3** | `BOOST_EN_PIN` (`BOOST_EN_ON HIGH`) | Active HIGH = boost on, LOW = shutdown. Driven LOW in the early constructor. Tie to GND with 1k so it stays off at reset. Override with `-DBOOST_EN_PIN=<gpio>` (255 disables). GPIO3 is a JTAG-source strap only if that eFuse is set (UM default is not) |
-| Amp / DAC enable, HAT pin 22 (BCM25) | 22 (25) | **13** | `AMP_EN_PIN` (`AMP_EN_ON HIGH`) | Pimoroni: BCM25 "must be driven high to enable the DAC." MAX98357A SD_MODE has an internal pulldown, so the amp stays off if the line floats at reset. Sequence: boost on, 80 ms, then amp on; amp off before boost off. The onboard blue LED is on GPIO13 and will light with the amp. Override with `-DAMP_EN_PIN=<gpio>` / `-DAMP_EN_ON=LOW` (255 disables) |
+| Node EN (reset) | | **16** | `BT_COMPANION_NODE_EN_PIN` | open-drain, low = reset. **Not on the long headers** — vertical STEMMA QT (LDO2) only, P7+. Logic only; do not power the Node from 3V3_2 |
+| Node IO0 (boot) | | **15** | `BT_COMPANION_NODE_BOOT_PIN` | open-drain, low only to enter the ROM loader. Same vertical STEMMA QT, not on the long headers |
+| 5 V boost enable | | **3** | `BOOST_EN_PIN` (`BOOST_EN_ON HIGH`) | On the header. Active HIGH = boost on, LOW = shutdown. Driven LOW in the early constructor. Tie to GND with 1k so it stays off at reset. Override with `-DBOOST_EN_PIN=<gpio>` (255 disables). IO3 is a header strapping pin (JTAG-source only if that eFuse is set; UM default is not) |
+| Amp / DAC enable, HAT pin 22 (BCM25) | 22 (25) | **none (255)** | `AMP_EN_PIN` (`AMP_EN_ON HIGH`) | Pimoroni: BCM25 "must be driven high to enable the DAC." Sequence still boost on, 80 ms, then amp on; amp off before boost off. **GPIO13 is not on the header** (onboard LED only). Every non-strap header GPIO is already used; the only unused header GPIO is IO0 (BOOT, pulled high — unsafe for active-HIGH AMP_EN, and a pulldown would force download mode). Left unassigned so the amp stays off via the MAX98357A pulldown. Set `-DAMP_EN_PIN=<gpio>` when a header pin is freed. `-DAMP_EN_ON=LOW` if inverted |
 | MPU6050 SDA (auto-rotate) | | **8** | `ORIENT_SDA` | FeatherS3 default I2C / horizontal STEMMA QT (LDO1). Own bus Wire1 |
 | MPU6050 SCL (auto-rotate) | | **9** | `ORIENT_SCL` | Horizontal STEMMA QT SCL. MPU VCC 3V3 (LDO1), GND, INT/AD0 unconnected |
 
-Avoided: 0 (strapping / BOOT), 19/20 (USB), 39/40 (LDO2/RGB), 45/46 (straps, not on the header), 4 (onboard ALS, left unused). GPIO44 is UART RX only (`MUTE_PIN` is 255).
+### FeatherS3 header audit (UM 2024 pinout card + official KiCad symbol)
+
+Main-header GPIOs, all of them: **0, 1, 3, 5, 6, 7, 8, 9, 10, 11, 12, 14, 17, 18, 33, 35, 36, 37, 38, 43, 44**.
+
+| Header GPIO | Assignment | OK? |
+|-------------|------------|-----|
+| 0 | unused (BOOT strap, pulled high) | on header, not used — unsafe for active-HIGH AMP_EN |
+| 1 | `SDC_CS` | yes |
+| 3 | `BOOST_EN` | yes, but a strap (see above) |
+| 5, 6, 11, 12 | Pirate Audio buttons A/B/Y/X | yes |
+| 7 | BT wake | yes |
+| 8, 9 | MPU SDA/SCL (also horizontal STEMMA QT) | yes |
+| 10 | backlight PWM | yes |
+| 14, 17, 18 | I2S DOUT/BCLK/LRC | yes |
+| 33, 38 | TFT D/C, TFT CS | yes |
+| 35, 36, 37 | SPI MOSI/SCK/MISO | yes |
+| 43, 44 | UART TX/RX | yes |
+
+Not on the long headers (do not treat as header GPIOs):
+
+| GPIO | Where it actually is | Our use |
+|------|----------------------|---------|
+| 2, 34 | onboard VBAT / VBUS sense | battery ADC / charge sense only — correct |
+| 4 | onboard ALS | unused — correct (not a header pin) |
+| 13 | onboard blue LED | **was wrongly used as AMP_EN; removed** |
+| 15, 16 | vertical STEMMA QT (LDO2), P7+ only | Node IO0 / Node EN — broken out, but not on the long headers |
+| 39, 40 | onboard LDO2 enable / RGB data | firmware LDO2 + NeoPixel — correct |
+| 19, 20, 45, 46 | USB / straps, not on header | unused — correct |
+
+There is **no free non-strapping GPIO on the main headers** for `AMP_EN`. GPIO44 is UART RX only (`MUTE_PIN` is 255).
 
 - TFT and SD share the default SPI bus at 20 MHz / 10 MHz (`SD_SHARE_TFT_SPI 1`, no `DSP_HSPI`), the
   same code path as the ProS3; `yoradio_user.cpp` enables LDO2 and drives `SDC_CS`/`TFT_CS` HIGH early.
@@ -88,8 +119,9 @@ Avoided: 0 (strapping / BOOT), 19/20 (USB), 39/40 (LDO2/RGB), 45/46 (straps, not
 - Pololu S13V10F5: 1 A max (S13V15F5/S13V20F5 are pin-compatible upgrades); no enable pin of its own.
   GPIO3 `BOOST_EN` (active HIGH, 1k pulldown to GND) should switch the 5 V with a MOSFET or similar
   so the converter is off at reset, while stopped, and through deep sleep.
-- HAT pin 22 (BCM25) is the 3.3 V amp/DAC enable, not a 5 V rail. Drive it from GPIO13 `AMP_EN`
-  (active HIGH). Do not put 5 V on pin 22.
+- HAT pin 22 (BCM25) is the 3.3 V amp/DAC enable, not a 5 V rail. Drive it from `AMP_EN` (active
+  HIGH) once a header pin is assigned (`-DAMP_EN_PIN=<gpio>`). Do not put 5 V on pin 22. Do not
+  use GPIO13 (onboard LED, not broken out).
 - Series resistors (~100 R) on the SD lines, as on the ProS3 PCB, are recommended.
 - Backlight on but blank panel usually means pin 17 is not tied to 3V3.
 
@@ -196,7 +228,7 @@ the shared-bus display lock (instead of April's old `startWrite` mutex), battery
 cached SD index, the clock-TTS gate and `HIDE_VU`.
 
 Wiring map (PDF): [aprils-speaker-wiring.pdf](aprils-speaker-wiring.pdf) — **stale** for UART (now 43/44),
-MPU (now 8/9), Node EN/IO0 (now 16/15), `BOOST_EN` (GPIO3) and `AMP_EN` (GPIO13). Trust the table above
+MPU (now 8/9), Node EN/IO0 (now 16/15), `BOOST_EN` (GPIO3) and `AMP_EN` (unassigned; GPIO13 was wrong). Trust the table above
 until the PDF is redrawn.
 
 ### MQTT / controls notes

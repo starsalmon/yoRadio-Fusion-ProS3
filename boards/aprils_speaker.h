@@ -6,9 +6,13 @@
  *   pio run -e aprils-speaker -t upload       (refused unless upload_port is the FeatherS3 and it is the
  *                                              only Espressif USB device, see platformio_private.ini.example)
  * Pins: PROPOSED (main PCB not final). Table + reasons: docs/APRILS_SPEAKER.md.
- * FeatherS3 fixed functions (UM pinout card / arduino-esp32 variant um_feathers3): LDO2 EN + RGB power 39,
- * RGB data 40, VBAT sense 2 (442k/160k), VBUS sense 34, ambient light 4, blue LED 13, I2C 8/9 (+15/16),
- * SPI SCK 36 / MOSI 35 / MISO 37, UART0 43/44, straps 0/3, USB 19/20 (not broken out).
+ * Official UM FeatherS3 pinout (2024 card / KiCad symbol): main-header GPIOs are
+ * 0, 1, 3, 5, 6, 7, 8, 9, 10, 11, 12, 14, 17, 18, 33, 35, 36, 37, 38, 43, 44 only.
+ * Header pad 13 is LDO2 3V3 out, NOT GPIO13. GPIO13 is the onboard blue LED (not broken out).
+ * Also not on the headers: IO2 VBAT sense, IO4 ALS, IO34 VBUS sense, IO39 LDO2 EN, IO40 RGB,
+ * USB 19/20, straps 45/46. IO15/IO16 are on the vertical STEMMA QT (LDO2) only, P7+ boards.
+ * Strapping on the header: IO0 (BOOT) and IO3. Every non-strap header GPIO is already assigned,
+ * so AMP_EN has no default header pin (set -DAMP_EN_PIN=<gpio> when one is freed).
  */
 #ifndef boards_aprils_speaker_h
 #define boards_aprils_speaker_h
@@ -152,13 +156,19 @@
   #define BOOST_EN_ON  HIGH
 #endif
 /* Pirate Audio 3W amp / DAC enable: HAT pin 22 (BCM25). Pimoroni: "must be driven high to enable
- * the DAC." The MAX98357A SD_MODE pin has an internal pulldown, so the amp stays off if the line
- * floats at reset. Active HIGH (AMP_EN_ON). The onboard blue LED is also on GPIO13, so it lights
- * while the amp is enabled. Override with -DAMP_EN_PIN=<gpio> / -DAMP_EN_ON=LOW, or 255 to disable.
- * Sequencing (src/core/player.cpp): boost on, wait AMP_EN_AFTER_BOOST_MS, then amp on; amp off
- * first when shutting down. */
+ * the DAC." Active HIGH (AMP_EN_ON). The MAX98357A SD_MODE pin has an internal pulldown, so the
+ * amp stays off if the line floats at reset. Sequencing: boost on, wait AMP_EN_AFTER_BOOST_MS,
+ * then amp on; amp off first when shutting down.
+ *
+ * GPIO13 is NOT on the FeatherS3 header (Cain is right; it is the onboard blue LED only; header
+ * pad 13 is LDO2 3V3). There is no free non-strapping GPIO on the main headers: the only unused
+ * header GPIO is IO0 (BOOT strap, pulled high for normal flash boot). An active-HIGH AMP_EN on
+ * IO0 would leave the amp on at reset, and a pulldown on IO0 would force download mode. Do not
+ * use 2/4/13/34/39/40 (onboard only) or 15/16 (vertical STEMMA, already Node IO0/EN).
+ * Leave this at 255 until a header pin is freed, then override with -DAMP_EN_PIN=<gpio>.
+ * -DAMP_EN_ON=LOW if the wiring is inverted. */
 #ifndef AMP_EN_PIN
-  #define AMP_EN_PIN 13
+  #define AMP_EN_PIN 255
 #endif
 #ifndef AMP_EN_ON
   #define AMP_EN_ON  HIGH

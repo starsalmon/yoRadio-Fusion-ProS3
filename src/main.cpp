@@ -119,6 +119,14 @@ static void __attribute__((constructor)) yoradio_early_april_hw() {
     gpio_set_direction((gpio_num_t)RF_SWITCH, GPIO_MODE_OUTPUT);
     gpio_set_level((gpio_num_t)RF_SWITCH, 1);  // HIGH = u.FL
   #endif
+  // Node IO0 (BOOT pin): release / high-Z before 3V3_2 comes on so the Node boots its app,
+  // not the ROM loader. Open-drain: never push-pull HIGH. gpio_hold_dis in case a prior
+  // deep-sleep hold was left on this pad (it used to be the wake output).
+  #if defined(BT_COMPANION_NODE_BOOT_PIN) && (BT_COMPANION_NODE_BOOT_PIN != 255)
+    gpio_hold_dis((gpio_num_t)BT_COMPANION_NODE_BOOT_PIN);
+    gpio_set_direction((gpio_num_t)BT_COMPANION_NODE_BOOT_PIN, GPIO_MODE_INPUT);
+    gpio_set_pull_mode((gpio_num_t)BT_COMPANION_NODE_BOOT_PIN, GPIO_FLOATING);
+  #endif
   ldo2_initOn();  // Node on 3V3_2 starts booting; NeoPixel rail on
 }
 #endif

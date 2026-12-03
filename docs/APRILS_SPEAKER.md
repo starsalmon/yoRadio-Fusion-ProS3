@@ -59,10 +59,10 @@ the same as the ProS3 (app0 at 0x10000, 5 MB per OTA slot). The current image us
 | Battery | | 2 (MAX17048 INT), 34 (VBUS) | `BATTERY_INT`, `CHARGE_SENSE_PIN` | IO2 is not a header pin and is not an ADC |
 | BT UART1 TX -> Node RX2 (16) | | **43** | `BT_COMPANION_UART_TX` | UART0 TX pad, GPIO-matrixed as UART1. Console stays USB CDC. The ROM prints its reset banner here, so the Node sees a brief junk burst on every Feather reset (same as the ProS3/HiGrow link). |
 | BT UART1 RX <- Node TX2 (17) | | **44** | `BT_COMPANION_UART_RX` | UART0 RX pad; UART RX only, no longer a boost/amp pin |
-| BT wake -> Node 33 | | unused (**255**, was 7) | `BT_COMPANION_WAKE_PIN` | GPIO7 freed. The Node is power-gated by LDO2 (cold-boots when 3V3_2 comes on); no EXT0 wake wire |
+| BT wake -> Node 33 | | unused (**255**) | `BT_COMPANION_WAKE_PIN` | No EXT0 wake; the Node is power-gated by LDO2 (cold-boots when 3V3_2 comes on) |
 | Node 3V3 | | **3V3_2** (LDO2, GPIO39) | `LDO2_ENABLE` | Node is powered only from LDO2. On at boot, off in deep sleep. A power-cycle is the Node reset |
 | Node EN (reset) | | unused (**255**, was 16) | `BT_COMPANION_NODE_EN_PIN` | EN is not connected. GPIO16 (vertical STEMMA) is free |
-| Node IO0 (boot) | | **15** | `BT_COMPANION_NODE_BOOT_PIN` | open-drain, low only to enter the ROM loader, then cycle LDO2. Vertical STEMMA QT, not on the long headers |
+| Node IO0 (boot) | | **7** | `BT_COMPANION_NODE_BOOT_PIN` | open-drain, low only to enter the ROM loader, then cycle LDO2. Released / high-Z at boot so the Node's IO0 pull-up starts the app. On the long header (was GPIO15; Cain: cannot use 15) |
 | 5 V boost enable | | unused (**255**) | `BOOST_EN_PIN` | The panel needs 5 V, so the boost stays on and is not GPIO-driven. Override with `-DBOOST_EN_PIN=<gpio>` only if a shutdown pin is wired later |
 | Amp / DAC enable, HAT pin 22 (BCM25) | 22 (25) | **3** | `AMP_EN_PIN` (`AMP_EN_ON HIGH`) | Pimoroni: BCM25 "must be driven high to enable the DAC." Amp on after I2S clocks are running (`AMP_EN_AFTER_I2S_MS` 50), off before I2S stop and before deep sleep. Early constructor drives GPIO3 LOW. A 1k pulldown to GND is fine (MAX98357A already has an internal pulldown). IO3 is a header strapping pin (JTAG-source only if that eFuse is set; UM default is not). **GPIO13 is not on the header** (onboard LED only). `-DAMP_EN_ON=LOW` if inverted |
 | Antenna RF switch | | **41** (onboard) | `RF_SWITCH` / `APRIL_USE_EXTERNAL_ANTENNA 1` | Infineon BGS12WN6: HIGH = u.FL, LOW = chip antenna. Driven HIGH as early as the static constructor, before WiFi init. Set `APRIL_USE_EXTERNAL_ANTENNA` to 0 for the onboard chip antenna |
@@ -79,7 +79,7 @@ Main-header GPIOs, all of them: **0, 1, 3, 5, 6, 7, 8, 9, 10, 11, 12, 14, 17, 18
 | 1 | `SDC_CS` | yes |
 | 3 | `AMP_EN` (HAT pin 22) | yes, a JTAG-source strap (UM default eFuse is not set); 1k pulldown is fine |
 | 5, 6, 11, 12 | Pirate Audio buttons A/B/Y/X | yes |
-| 7 | unused (was BT wake) | freed — Node is LDO2 power-gated |
+| 7 | Node IO0 (`BT_COMPANION_NODE_BOOT_PIN`) | yes — open-drain, released / high-Z at boot |
 | 8, 9 | MPU SDA/SCL and MAX17048 (I2C1 / horizontal STEMMA, LDO1) | yes, one bus (`Wire`) |
 | 10 | backlight PWM | yes |
 | 14, 17, 18 | I2S DOUT/BCLK/LRC | yes |
@@ -96,12 +96,12 @@ Not on the long headers (do not treat as header GPIOs):
 | 41 | onboard RF switch (not on header) | `RF_SWITCH`; `APRIL_USE_EXTERNAL_ANTENNA 1` drives it HIGH (u.FL) before WiFi init |
 | 4 | onboard ALS | unused — correct (not a header pin; on the main 3V3 rail, not LDO2) |
 | 13 | onboard blue LED | **was wrongly used as AMP_EN; removed** (AMP_EN is GPIO3) |
-| 15 | vertical STEMMA QT (LDO2), P7+ only | Node IO0 (`BT_COMPANION_NODE_BOOT_PIN`) — not on the long headers |
+| 15 | vertical STEMMA QT (LDO2), P7+ only | unused (was a candidate for Node IO0; cannot use GPIO15) |
 | 16 | vertical STEMMA QT (LDO2), P7+ only | free (Node EN is not connected) |
 | 39, 40 | onboard LDO2 enable / RGB data | firmware LDO2 + NeoPixel; LDO2 also powers the Node on 3V3_2 — correct |
 | 19, 20, 45, 46 | USB / straps, not on header | unused — correct |
 
-GPIO7 is free on the long headers. GPIO44 is UART RX only (`MUTE_PIN` is 255). The 5 V boost is not GPIO-driven.
+GPIO15 is unused (vertical STEMMA only). GPIO44 is UART RX only (`MUTE_PIN` is 255). The 5 V boost is not GPIO-driven.
 
 - TFT and SD share the default SPI bus at 20 MHz / 10 MHz (`SD_SHARE_TFT_SPI 1`, no `DSP_HSPI`), the
   same code path as the ProS3; `yoradio_user.cpp` enables LDO2 and drives `SDC_CS`/`TFT_CS` HIGH early.
@@ -139,8 +139,9 @@ GPIO7 is free on the long headers. GPIO44 is UART RX only (`MUTE_PIN` is 255). T
   spikes higher. 700 mA should have margin for the Node plus a few mA for the NeoPixel, but
   simultaneous Wi‑Fi+BT TX can approach the rating; a bulk capacitor on the Node 3V3 is wise, and
   other hungry loads should not share LDO2.
-- Node reset / download-mode entry: hold GPIO15 (IO0) low, cycle LDO2, then release IO0. There is
-  no EN wire.
+- Node reset / download-mode entry: hold GPIO7 (Node IO0) low, cycle LDO2, then release IO0
+  (high-Z). There is no EN wire. GPIO7 is released / high-Z at every normal boot so the Node
+  starts its app.
 - Series resistors (~100 R) on the SD lines, as on the ProS3 PCB, are recommended.
 - Backlight on but blank panel usually means pin 17 is not tied to 3V3.
 
@@ -192,10 +193,10 @@ the panel is lying flat. Auto-rotate never writes `flipscreen`.
 |--------|-----------|----------------------------------------|
 | UART1 S3 TX -> Node RX2 | 43 | 16 |
 | UART1 S3 RX <- Node TX2 | 44 | 17 |
-| Wake S3 -> Node (EXT0, active high) | unused (255; GPIO7 freed) | 33 (unused) |
+| Wake S3 -> Node (EXT0, active high) | unused (255) | 33 (unused) |
 | Node 3V3 | 3V3_2 (LDO2) | 3V3 (power-cycle = reset) |
 | Reset (open-drain EN) | unused (EN not connected) | EN (not wired) |
-| Boot select (open-drain) | 15 | IO0 |
+| Boot select (open-drain) | 7 | IO0 |
 | I2S BCK | 17 (shared with DAC) | 26 |
 | I2S LRCK | 18 (shared) | 25 |
 | I2S data | 14 (shared) | 22 |
@@ -255,7 +256,7 @@ the shared-bus display lock (instead of April's old `startWrite` mutex), battery
 cached SD index, the clock-TTS gate and `HIDE_VU`.
 
 Wiring map (PDF): [aprils-speaker-wiring.pdf](aprils-speaker-wiring.pdf) — **stale** for UART (now 43/44),
-MPU (now 8/9), Node power (3V3_2 / LDO2; EN not connected; IO0 still 15), `AMP_EN` (GPIO3), `BOOST_EN` (not driven),
+MPU (now 8/9), Node power (3V3_2 / LDO2; EN not connected; IO0 on GPIO7, not 15), `AMP_EN` (GPIO3), `BOOST_EN` (not driven),
 wake unused, and u.FL on GPIO41. Trust the table above until the PDF is redrawn.
 
 ### MQTT / controls notes

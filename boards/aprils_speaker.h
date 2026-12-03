@@ -14,7 +14,8 @@
  * IO15/IO16 are on the vertical STEMMA QT (LDO2) only. Strapping on the header: IO0 (BOOT) and IO3
  * (AMP_EN). The 5 V boost stays on (not GPIO-driven). AMP_EN is GPIO3 (HAT pin 22). Node EN is not
  * wired; the Node is powered only from 3V3_2 (LDO2, GPIO39) so a power-cycle is the reset.
- * BT wake (was GPIO7) is unused. GPIO41 RF switch is driven HIGH for the u.FL antenna when
+ * Node IO0 (boot) is GPIO7 (open-drain, released / high-Z at boot so the Node starts its app).
+ * GPIO15 is unused. GPIO41 RF switch is driven HIGH for the u.FL antenna when
  * APRIL_USE_EXTERNAL_ANTENNA is 1. Flash 16 MB QSPI, PSRAM 8 MB QSPI — same as PlatformIO board
  * um_feathers3 (no um_feathers3d board exists yet).
  */
@@ -127,17 +128,17 @@
  * Node will see a brief burst of 115200 baud junk on every Feather reset (same as the ProS3/HiGrow
  * link); EN/IO0 are not on 43/44, so that burst cannot glitch them. Node EN / IO0 are open-drain
  * (driven low or released) so the S3 can reset the Node and flash it through the FeatherS3 USB
- * port (src/core/node_flash.cpp, /set?nodeflash=1). Those moved off 8/9 when the MPU took the
- * STEMMA QT I2C pins: EN is GPIO16, IO0 is GPIO15 (the vertical STEMMA pads; logic only, do not
- * power the Node from 3V3_2). */
+ * port (src/core/node_flash.cpp, /set?nodeflash=1). Node EN is not connected. Node IO0 is GPIO7
+ * on the long header (open-drain: driven low only for nodeflash, otherwise released / high-Z so
+ * the Node's IO0 pull-up boots the app). GPIO15 is unused. The Node is powered from 3V3_2 (LDO2). */
 #define BT_COMPANION_ENABLE 1
 #define BT_COMPANION_UART_PORT 1
 #define BT_COMPANION_UART_BAUD 115200
 #define BT_COMPANION_UART_TX   43   /* -> Node RX2 GPIO16 */
 #define BT_COMPANION_UART_RX   44   /* <- Node TX2 GPIO17 */
-#define BT_COMPANION_WAKE_PIN  255  /* GPIO7 freed: Node is power-gated by LDO2, no EXT0 wake */
+#define BT_COMPANION_WAKE_PIN  255  /* no EXT0 wake; Node is power-gated by LDO2 */
 #define BT_COMPANION_NODE_EN_PIN   255 /* EN is not connected; reset = LDO2 (3V3_2) power-cycle */
-#define BT_COMPANION_NODE_BOOT_PIN 15  /* -> Node IO0 (boot), open-drain, low = download; vertical STEMMA */
+#define BT_COMPANION_NODE_BOOT_PIN 7   /* -> Node IO0 (boot), open-drain: low = download, released/high-Z at boot */
 #define BT_COMPANION_WAKE_PULSE_MS 600
 #define BT_RX_VOL_GAIN_PCT 100
 #define BT_COMPANION_SINK_NAME "HiFi-IIS"

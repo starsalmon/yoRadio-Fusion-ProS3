@@ -539,9 +539,6 @@ static void aprilParkBus() {
   hz(BT_COMPANION_UART_TX);   // would idle HIGH and back-power the Node
   hz(BT_COMPANION_UART_RX);
   hz(BT_COMPANION_NODE_BOOT_PIN);
-#if defined(BUILTIN_NEOPIXEL_PIN)
-  hz(BUILTIN_NEOPIXEL_PIN);
-#endif
   hz(15);
   hz(16);
 #endif

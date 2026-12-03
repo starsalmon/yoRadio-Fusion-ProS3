@@ -118,8 +118,9 @@ static void __attribute__((constructor)) yoradio_early_april_hw() {
     gpio_set_direction((gpio_num_t)RF_SWITCH, GPIO_MODE_OUTPUT);
     gpio_set_level((gpio_num_t)RF_SWITCH, 1);  // HIGH = u.FL
   #endif
-  // High-Z any pad that can back-power the unpowered Node / LDO2 rail, then hold LDO2 off.
-  // UART TX idles high; NeoPixel data / STEMMA 15-16 / Node IO0 must not be driven high.
+  // High-Z pads that can back-power the unpowered Node, then hold LDO2 off.
+  // UART TX idles high; Node IO0 is open-drain. NeoPixel (GPIO40) is left to NeoStatus
+  // (Cain: no change needed; 100 R already on I2S/UART).
   auto hz = [](int pin) {
     if (pin == 255 || pin < 0) return;
     gpio_hold_dis((gpio_num_t)pin);
@@ -135,9 +136,6 @@ static void __attribute__((constructor)) yoradio_early_april_hw() {
 #endif
 #if defined(BT_COMPANION_NODE_BOOT_PIN)
   hz(BT_COMPANION_NODE_BOOT_PIN);
-#endif
-#if defined(BUILTIN_NEOPIXEL_PIN)
-  hz(BUILTIN_NEOPIXEL_PIN);
 #endif
   hz(15);  // vertical STEMMA, unused
   hz(16);

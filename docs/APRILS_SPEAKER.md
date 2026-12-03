@@ -134,11 +134,11 @@ GPIO15 is unused (vertical STEMMA only). GPIO44 is UART RX only (`MUTE_PIN` is 2
   (GPIO40), the vertical STEMMA QT 3V3, and the Node. ALS (IO4) is on the main (LDO1) rail. The
   HAT 3V3 / display stay on LDO1. **LDO2 is off by default** and is turned on only while the BT
   companion is needed (phone RX, or TX to BT headphones) and during `nodeflash`. After `MODE TX`
-  releases the I2S bus, or when leaving BT, LDO2 is cut. The NeoPixel is dark whenever LDO2 is
-  off; firmware does not drive GPIO40 (or STEMMA 15/16) high then. UART TX (GPIO43, would idle
-  high) and Node IO0 (GPIO7) are detached / high-Z while the Node is unpowered, so they cannot
-  back-power it. Shared I2S to the amp (GPIO 17/18/14) still runs during radio play and is also
-  wired to the Node — those lines cannot be parked without muting the speaker.
+  releases the I2S bus, or when leaving BT, LDO2 is cut. The onboard NeoPixel is unpowered (dark)
+  whenever LDO2 is off; NeoStatus is left as-is (Cain: no firmware change needed on GPIO40).
+  UART TX (GPIO43, would idle high) and Node IO0 (GPIO7) are detached / high-Z while the Node is
+  unpowered. I2S and UART already have 100 Ω series resistors, so shared I2S to the amp
+  (GPIO 17/18/14, also wired to the Node) is left running during radio play.
 - Node draw is typically ~80–150 mA idle and ~250–400 mA on Wi‑Fi/BT TX peaks, sometimes short
   spikes higher. 700 mA should have margin for the Node plus a few mA for the NeoPixel, but
   simultaneous Wi‑Fi+BT TX can approach the rating; a bulk capacitor on the Node 3V3 is wise, and
@@ -147,6 +147,8 @@ GPIO15 is unused (vertical STEMMA only). GPIO44 is UART RX only (`MUTE_PIN` is 2
   (high-Z). There is no EN wire. GPIO7 is released / high-Z at every normal boot so the Node
   starts its app.
 - Series resistors (~100 R) on the SD lines, as on the ProS3 PCB, are recommended.
+- I2S and UART already have **100 Ω series resistors** on the board (Cain), so those lines are
+  not parked in firmware beyond UART TX high-Z while the Node is unpowered.
 - Backlight on but blank panel usually means pin 17 is not tied to 3V3.
 
 ### Battery

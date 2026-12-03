@@ -30,8 +30,8 @@
 /******************************************/
 /* FeatherS3 LDO2 (3V3_2): IO39 HIGH enables it; it powers the onboard RGB LED, the vertical STEMMA
  * QT 3V3, and the Node. April: OFF by default; ON only while the BT companion is in use (RX or TX)
- * or during nodeflash. Driven LOW in doSleep / doSleepW as well. UART TX / Node IO0 / NeoPixel
- * data are high-Z while it is off so they cannot back-power the Node. */
+ * or during nodeflash. Driven LOW in doSleep / doSleepW as well. UART TX and Node IO0 are
+ * high-Z while it is off so they cannot back-power the Node. */
 #define LDO2_ENABLE   39
 /* Infineon BGS12WN6 RF switch (onboard, not a header pin): LOW = chip antenna, HIGH = u.FL.
  * Driven HIGH as early as the static constructor, before WiFi init. Set to 0 to use the chip ant. */

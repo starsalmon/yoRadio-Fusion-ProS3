@@ -2032,6 +2032,22 @@ void Display::_layoutStationLogo() {
   const bool clockRightAligned = (cc.align == WA_RIGHT);
   const int16_t clockTop = (int16_t)cc.top;
 
+#if DSP_MODEL==DSP_ST7789_240
+  // April: fixed small slot on the left, sharing a row with the (smaller) clock on the right.
+  {
+    const int16_t ax = (int16_t)APRIL_LOGO_LEFT;
+    const int16_t ay = (int16_t)APRIL_LOGO_TOP;
+    if (_stationLogoX != ax || _stationLogoY != ay || _stationLogoMoveW != logoW) {
+      _stationLogo->moveTo({ (uint16_t)ax, (uint16_t)ay, logoW });
+      _stationLogoX = ax;
+      _stationLogoY = ay;
+      _stationLogoMoveW = logoW;
+    }
+    (void)clockRightAligned; (void)clockTop; (void)maxY; (void)sw; (void)sh;
+    return;
+  }
+#endif
+
   RectI16 reserved[6];
   int reservedN = 0;
 
@@ -2171,7 +2187,11 @@ void Display::_updateStationLogo() {
 
 #if defined(BT_COMPANION_ENABLE) && (BT_COMPANION_ENABLE != 0)
   if (config.getMode() == PM_BLUETOOTH) {
+#if DSP_MODEL==DSP_ST7789_240
+    const bool want64 = true;   // April: always the small left-hand logo
+#else
     const bool want64 = (config.store.vuLayout == 0);
+#endif
     const uint16_t wantW = want64 ? 64 : 80;
     const uint16_t wantH = want64 ? 64 : 80;
     static const char kBtLogoKey[] = "bt_official";
@@ -2354,7 +2374,11 @@ void Display::_updateStationLogo() {
   // - station-specific: /logos/<hash>.ylg
   // - fallback default: /logos/default.ylg (generated from images_src/station_logos/default_logo.png)
   // - podcast fallback: /logos/podcast_default.ylg (generated from images_src/podcast_logos/default_podcast.png)
+#if DSP_MODEL==DSP_ST7789_240
+  const bool want64 = true;   // April: always the small left-hand logo
+#else
   const bool want64 = (config.store.vuLayout == 0);
+#endif
   const uint16_t wantW = want64 ? 64 : 80;
   const uint16_t wantH = want64 ? 64 : 80;
 
@@ -2422,7 +2446,12 @@ void Display::_updateStationLogo() {
 
   // Default VU layout: downscale large logos so they can sit back in the
   // "weather slot" without overlapping track text or the clock seconds.
-  if (config.store.vuLayout == 0 && w == 80 && h == 80) {
+#if DSP_MODEL==DSP_ST7789_240
+  const bool downscaleTo64 = true;
+#else
+  const bool downscaleTo64 = (config.store.vuLayout == 0);
+#endif
+  if (downscaleTo64 && w == 80 && h == 80) {
     const uint16_t dw = 64;
     const uint16_t dh = 64;
     // IMPORTANT: `pixels` may already point at `_stationLogoScaled` (e.g. RLE-decoded).

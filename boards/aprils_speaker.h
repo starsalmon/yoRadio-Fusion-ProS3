@@ -241,9 +241,15 @@
 #define CLOCK_TTS_ENABLED false
 #define I2S_INTERNAL false
 
-#define WAKE_PIN1 BTN_MODE      /* Y wakes from deep sleep (low-battery sleep only; idle sleep is off) */
-#define WAKE_PIN2 255
-#define WAKE_PIN3 255
+/* Deep sleep (YB-8): hold A (the top-left button of the displayed screen, any orientation) for
+ * about 2 s on the player screen. All four buttons are RTC GPIOs (5/12/6/11), so any of them wakes
+ * it (ext1 any-low, internal RTC pull-ups kept powered). Wake is a full reboot. */
+#define WAKE_PIN1 BTN_LEFT      /* A */
+#define WAKE_PIN2 BTN_CENTER    /* X */
+#define WAKE_PIN3 BTN_RIGHT     /* B */
+#define WAKE_PIN4 BTN_MODE      /* Y */
+#define APRIL_A_HOLD_SLEEP 1    /* hold role-A on the player screen => deep sleep (no volume repeat on that hold) */
+#define APRIL_SLEEP_HOLD_MS 2000 /* total hold time (button long-press fires at BTN_PRESS_TICKS, 500 ms) */
 #define MODE_BUTTON_LONG_PRESS_SLEEP 0   /* Y = mode cycle; no accidental deep sleep on bench */
 #define AUTO_DEEPSLEEP_IDLE_MINUTES 0
 #define AUTO_DEEPSLEEP_BATT_PCT 5

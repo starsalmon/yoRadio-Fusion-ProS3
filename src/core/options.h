@@ -402,6 +402,9 @@ The connection tables are located here https://github.com/e2002/yoradio#connecti
 #ifndef WAKE_PIN3
   #define WAKE_PIN3     255   // Wake Pin 3 (additional wake source). Only RTC GPIO: GPIO0-GPIO21
 #endif
+#ifndef WAKE_PIN4
+  #define WAKE_PIN4     255   // Wake Pin 4 (additional wake source; April uses all four buttons). Only RTC GPIO: GPIO0-GPIO21
+#endif
 #ifndef LIGHT_SENSOR
   #define LIGHT_SENSOR  255   // Light sensor
 #endif

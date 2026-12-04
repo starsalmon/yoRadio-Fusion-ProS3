@@ -54,7 +54,7 @@ the same as the ProS3 (app0 at 0x10000, 5 MB per OTA slot). The current image us
 | Button A | 29 (5) | **5** | `BTN_LEFT` | RTC GPIO |
 | Button B | 31 (6) | **6** | `BTN_RIGHT` | RTC GPIO |
 | Button X | 36 (16) | **12** | `BTN_CENTER` | RTC GPIO |
-| Button Y | 18 (24); older HATs 38 (20) | **11** | `BTN_MODE` | RTC GPIO; deep-sleep wake (`WAKE_PIN1`) |
+| Button Y | 18 (24); older HATs 38 (20) | **11** | `BTN_MODE` | RTC GPIO; deep-sleep wake (`WAKE_PIN4`) |
 | NeoPixel (onboard) | | 40 | `BUILTIN_NEOPIXEL_PIN` | fixed; needs LDO2 on |
 | Battery | | 2 (MAX17048 INT), 34 (VBUS) | `BATTERY_INT`, `CHARGE_SENSE_PIN` | IO2 is not a header pin and is not an ADC |
 | BT UART1 TX -> Node RX2 (16) | | **43** | `BT_COMPANION_UART_TX` | UART0 TX pad, GPIO-matrixed as UART1. Console stays USB CDC. The ROM prints its reset banner here, so the Node sees a brief junk burst on every Feather reset (same as the ProS3/HiGrow link). |
@@ -160,14 +160,31 @@ input pull-up, not an ADC). `CHARGE_SENSE_PIN 34` (VBUS) still reports USB prese
 hidden (`HIDE_BAT 1`, no 240x240 layout yet). At 5 % on battery (no USB) it deep-sleeps; Y wakes it.
 Idle auto sleep stays off.
 
+### Player layout (240x240)
+
+Station logo: fixed 64x64 slot at the left (x 8, y 102; 80x80 logos are scaled down, any vuLayout; the
+weather icon still takes the slot when weather is on). Clock: smaller `dsfont35` (digit height 35, was
+52), right-aligned with a 10 px margin, baseline y 146 with the date under it, so the logo and clock
+share one row (y ~102-166) between the title lines and the VU meters. The constants are
+`APRIL_LOGO_*` / `APRIL_CLOCK_BASE` in `displayST7789_240conf_custom.h`; `DSP_MODEL==DSP_ST7789_240` is
+only used by this board.
+
 ### Controls
 
 | Button | Press | Double-press | Long press |
 |--------|-------|--------------|------------|
-| A | Volume up (station / SD list: cursor up) | Previous station | Fast volume up |
+| A | Volume up (station / SD list: cursor up) | Previous station | **Hold ~2 s on the player screen: deep sleep** (no volume repeat on that hold). On other screens: fast volume up / list scroll |
 | B | Volume down (station / SD list: cursor down) | Next station | Fast volume down |
 | X | Play / stop (BT receive: mute) | Output speaker <-> BT send (ignored until the companion is wired) | Player <-> playlist |
 | Y | Next mode (Web -> SD -> Podcast -> Bluetooth -> Web) | Bluetooth receive on/off (falls back to Web until wired) | nothing (`MODE_BUTTON_LONG_PRESS_SLEEP 0`) |
+
+**Deep sleep / wake.** Hold A (the top-left button of the *displayed* screen; the role rotates with
+the panel) for about 2 s on the player screen (`APRIL_A_HOLD_SLEEP`, `APRIL_SLEEP_HOLD_MS`). It shows
+SLEEPING, waits for every button to be released (so letting go of A does not wake it), turns the
+backlight, amp and the Node (LDO2) off, then deep-sleeps. All four buttons wake it: A/B/X/Y are GPIO
+5/6/12/11, all RTC GPIOs on the ESP32-S3 (0-21), armed as ext1 any-low (`WAKE_PIN1..4`) with the internal
+RTC pull-ups kept powered (`ESP_PD_DOMAIN_RTC_PERIPH` on). Wake is a full reboot (same as a cold boot, the
+Node is power-cycled with LDO2); the press that woke it is ignored so it does not also change volume/mode.
 
 A/B volume direction is swapped by `BTN_VOLUME_INVERT_LR`. The station / SD list direction uses
 `BTN_STATIONS_INVERT_LR 0`: A (top-left of the displayed screen) moves the cursor up, B (bottom-left)
@@ -285,4 +302,4 @@ wake unused, and u.FL on GPIO41. Trust the table above until the PDF is redrawn.
 - Home Assistant discovery device name is `yoRadio - April's Speaker` (`HA_DEVICE_NAME`). unique_ids and identifiers stay on the EEPROM mDNS name (`yoradio-<chipid>`), so existing entities are not duplicated and the name applies on the next boot without wiping other settings.
 - MQTT client id is `yoradio-aprils-speaker` (`BOARD_MQTT_CLIENT_ID`; apostrophe/spaces are not safe in a client id). The radio's client id in `mqttoptions.h` is not applied on this board.
 - mDNS / web-UI hostname and OTA name stay the EEPROM value `yoradio-<chipid>` (24-char field; a compile-time default would not override a name already saved). Bluetooth local name is already `April's Speaker`.
-- Triple-tap on whichever button currently holds the MODE role (the roles rotate with the panel) cycles the screensaver Off -> Clock -> Game of Life -> Fluid -> Off (same as the ProS3; see Screensavers below). The 2 s MODE deep-sleep hold does not apply: MODE sleep is disabled here and all four buttons keep the normal hold time for repeat.
+- Triple-tap on whichever button currently holds the MODE role (the roles rotate with the panel) cycles the screensaver Off -> Clock -> Game of Life -> Fluid -> Off (same as the ProS3; see Screensavers below). The 2 s MODE deep-sleep hold does not apply: MODE sleep is disabled here (sleep is the A hold above) and all four buttons keep the normal hold time for repeat.

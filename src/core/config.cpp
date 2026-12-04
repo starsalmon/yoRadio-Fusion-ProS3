@@ -2460,7 +2460,51 @@ void Config::setDspOn(bool dspon, bool saveval){
   }
 }
 
+// Arm one RTC GPIO as an ext1 any-low wake source (internal pull-up, no pull-down).
+// April: skip a pin that is still held low (the sleep gesture itself is a button hold, and an
+// already-low pin would wake the chip immediately), and route the pad to the RTC mux first.
+static void armWakePin(int pin, uint64_t &mask) {
+    if (pin < 0 || pin >= 64) return;
+    if (!rtc_gpio_is_valid_gpio((gpio_num_t)pin)) return;
+#ifdef YORADIO_BOARD_APRILS_SPEAKER
+    if (digitalRead(pin) == LOW) {
+        Serial.printf("[sleep] GPIO%d still low, not a wake source this time\n", pin);
+        return;
+    }
+    rtc_gpio_init((gpio_num_t)pin);
+    rtc_gpio_set_direction((gpio_num_t)pin, RTC_GPIO_MODE_INPUT_ONLY);
+#endif
+    rtc_gpio_pullup_en((gpio_num_t)pin);
+    rtc_gpio_pulldown_dis((gpio_num_t)pin);
+    mask |= (1ULL << pin);
+}
+
+#ifdef YORADIO_BOARD_APRILS_SPEAKER
+// Wait (up to maxMs) until every wake button reads high for 60 ms, so releasing the A hold does not
+// immediately wake the chip again. Gives up after maxMs and sleeps anyway (stuck pins are skipped).
+static void aprilWaitWakeButtonsReleased(uint32_t maxMs) {
+    const int pins[4] = { WAKE_PIN1, WAKE_PIN2, WAKE_PIN3, WAKE_PIN4 };
+    const uint32_t t0 = millis();
+    uint32_t okSince = 0;
+    while ((uint32_t)(millis() - t0) < maxMs) {
+        bool anyLow = false;
+        for (int i = 0; i < 4; i++) {
+            if (pins[i] >= 0 && pins[i] < 64 && digitalRead(pins[i]) == LOW) anyLow = true;
+        }
+        if (anyLow) { okSince = 0; }
+        else {
+            if (okSince == 0) okSince = millis();
+            if ((uint32_t)(millis() - okSince) >= 60) return;
+        }
+        delay(5);
+    }
+}
+#endif
+
 void Config::doSleep() {
+#ifdef YORADIO_BOARD_APRILS_SPEAKER
+    aprilWaitWakeButtonsReleased(5000);
+#endif
     // Best-effort: ensure the companion goes to deep sleep too.
     btcompanion_setEnabled(false);
     battery_prepare_for_deepsleep();
@@ -2491,34 +2535,24 @@ void Config::doSleep() {
     #endif
 #endif
     uint64_t mask = 0;
-#if WAKE_PIN1 >= 0 && WAKE_PIN1 < 64
-    if (rtc_gpio_is_valid_gpio((gpio_num_t)WAKE_PIN1)) {
-        rtc_gpio_pullup_en((gpio_num_t)WAKE_PIN1);
-        rtc_gpio_pulldown_dis((gpio_num_t)WAKE_PIN1);
-        mask |= (1ULL << WAKE_PIN1);
-    }
-#endif
-#if WAKE_PIN2 >= 0 && WAKE_PIN2 < 64
-    if (rtc_gpio_is_valid_gpio((gpio_num_t)WAKE_PIN2)) {
-        rtc_gpio_pullup_en((gpio_num_t)WAKE_PIN2);
-        rtc_gpio_pulldown_dis((gpio_num_t)WAKE_PIN2);
-        mask |= (1ULL << WAKE_PIN2);
-    }
-#endif
-#if WAKE_PIN3 >= 0 && WAKE_PIN3 < 64
-    if (rtc_gpio_is_valid_gpio((gpio_num_t)WAKE_PIN3)) {
-        rtc_gpio_pullup_en((gpio_num_t)WAKE_PIN3);
-        rtc_gpio_pulldown_dis((gpio_num_t)WAKE_PIN3);
-        mask |= (1ULL << WAKE_PIN3);
-    }
-#endif
+    armWakePin(WAKE_PIN1, mask);
+    armWakePin(WAKE_PIN2, mask);
+    armWakePin(WAKE_PIN3, mask);
+    armWakePin(WAKE_PIN4, mask);
     if (mask != 0) { esp_sleep_enable_ext1_wakeup(mask, ESP_EXT1_WAKEUP_ANY_LOW); }
     esp_sleep_enable_timer_wakeup(config.sleepfor * 60ULL * 1000000ULL);
     player_boostHardOff(true);   // amp off and latched low through deep sleep (no wake pop)
+#ifdef YORADIO_BOARD_APRILS_SPEAKER
+    // Buttons have no external pull-ups: keep the RTC peripheral domain (RTC pull-ups) powered.
+    esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);
+#endif
     esp_deep_sleep_start();
 }
 
 void Config::doSleepW() {
+#ifdef YORADIO_BOARD_APRILS_SPEAKER
+    aprilWaitWakeButtonsReleased(5000);
+#endif
 #ifdef USE_NEOSTATUS_PLUGIN
     // Cosmetic cue: pulse before entering deep sleep.
     neostatusPulseSleep();
@@ -2549,27 +2583,10 @@ void Config::doSleepW() {
     #endif
 #endif
     uint64_t mask = 0;
-#if WAKE_PIN1 >= 0 && WAKE_PIN1 < 64
-    if (rtc_gpio_is_valid_gpio((gpio_num_t)WAKE_PIN1)) {
-        rtc_gpio_pullup_en((gpio_num_t)WAKE_PIN1);
-        rtc_gpio_pulldown_dis((gpio_num_t)WAKE_PIN1);
-        mask |= (1ULL << WAKE_PIN1);
-    }
-#endif
-#if WAKE_PIN2 >= 0 && WAKE_PIN2 < 64
-    if (rtc_gpio_is_valid_gpio((gpio_num_t)WAKE_PIN2)) {
-        rtc_gpio_pullup_en((gpio_num_t)WAKE_PIN2);
-        rtc_gpio_pulldown_dis((gpio_num_t)WAKE_PIN2);
-        mask |= (1ULL << WAKE_PIN2);
-    }
-#endif
-#if WAKE_PIN3 >= 0 && WAKE_PIN3 < 64
-    if (rtc_gpio_is_valid_gpio((gpio_num_t)WAKE_PIN3)) {
-        rtc_gpio_pullup_en((gpio_num_t)WAKE_PIN3);
-        rtc_gpio_pulldown_dis((gpio_num_t)WAKE_PIN3);
-        mask |= (1ULL << WAKE_PIN3);
-    }
-#endif
+    armWakePin(WAKE_PIN1, mask);
+    armWakePin(WAKE_PIN2, mask);
+    armWakePin(WAKE_PIN3, mask);
+    armWakePin(WAKE_PIN4, mask);
     delay(200);
     if (mask != 0) { esp_sleep_enable_ext1_wakeup(mask, ESP_EXT1_WAKEUP_ANY_LOW); }
 
@@ -2609,6 +2626,10 @@ void Config::doSleepW() {
 #endif
 
     player_boostHardOff(true);   // amp off and latched low through deep sleep (no wake pop)
+#ifdef YORADIO_BOARD_APRILS_SPEAKER
+    // Buttons have no external pull-ups: keep the RTC peripheral domain (RTC pull-ups) powered.
+    esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);
+#endif
     esp_deep_sleep_start();
 }
 

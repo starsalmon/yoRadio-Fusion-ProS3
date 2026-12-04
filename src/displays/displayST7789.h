@@ -13,7 +13,7 @@
   #include "fonts/dsfont35.h"
 #elif DSP_MODEL==DSP_ST7789_240
   #include "fonts/bootlogo_cust128.h"  //bootlogo99x64.h
-  #include "fonts/dsfont52.h"
+  #include "fonts/dsfont35.h"
 #else
   #include "fonts/bootlogo_cust128.h"  //bootlogo99x64.h
   #include "fonts/dsfont35.h"

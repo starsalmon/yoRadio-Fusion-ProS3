@@ -24,6 +24,16 @@ long encOldPosition  = 0;
 long enc2OldPosition  = 0;
 int lpId = -1;
 
+#if defined(APRIL_A_HOLD_SLEEP) && APRIL_A_HOLD_SLEEP
+// Hold-A-to-sleep state (April). s_aSleepArmed is decided at long-press start: only on the player
+// (or screensaver) screens, so hold-to-repeat still works for volume / list scrolling elsewhere.
+static bool     s_aSleepArmed = false;
+static uint32_t s_aHoldStartMs = 0;
+// After an ext1 button wake, ignore the press that woke the chip (otherwise A = volume step,
+// Y = mode, etc. on release).
+static uint32_t s_wakeSwallowUntil = 0;
+#endif
+
 uint32_t wakeCheckUntil = 0;
 bool     waitingForWakeIr = false;
 
@@ -87,6 +97,10 @@ bool controls_takeModePress(){
 }
 
 static inline void controlsEvtSend(uint8_t type, int id){
+#if defined(APRIL_A_HOLD_SLEEP) && APRIL_A_HOLD_SLEEP
+  if (s_wakeSwallowUntil && (int32_t)(millis() - s_wakeSwallowUntil) < 0 &&
+      type != CE_LP_STOP && type != CE_LP_DURING) return;
+#endif
   // If the controls task/queue isn't enabled, fall back to original behavior:
   // execute handlers immediately in the current context (Arduino loop).
   if (!s_controlsEvtQ) {
@@ -248,6 +262,9 @@ void initControls() {
     #endif
     waitingForWakeIr = true;
     wakeCheckUntil = millis() + 600;
+#if defined(APRIL_A_HOLD_SLEEP) && APRIL_A_HOLD_SLEEP
+    s_wakeSwallowUntil = millis() + 1500;
+#endif
   }
 
 #if ENC_BTNL!=255
@@ -673,6 +690,12 @@ void onBtnLongPressStart(int id) {
     case EVT_BTNRIGHT:
     case EVT_BTNUP:
     case EVT_BTNDOWN: {
+#if defined(APRIL_A_HOLD_SLEEP) && APRIL_A_HOLD_SLEEP
+        if (id == EVT_BTNLEFT) {
+          s_aSleepArmed = (display.mode() == PLAYER || display.mode() == SCREENSAVER || display.mode() == SCREENBLANK);
+          s_aHoldStartMs = millis();
+        }
+#endif
         lpId = id;
         break;
       }
@@ -711,6 +734,9 @@ void onBtnLongPressStop(int id) {
     case EVT_BTNRIGHT:
     case EVT_BTNUP:
     case EVT_BTNDOWN: {
+#if defined(APRIL_A_HOLD_SLEEP) && APRIL_A_HOLD_SLEEP
+        if (id == EVT_BTNLEFT) s_aSleepArmed = false;
+#endif
         lpId = -1;
         break;
       }
@@ -728,6 +754,21 @@ void onBtnLongPressStop(int id) {
 uint32_t lpdelay;
 
 void onBtnDuringLongPress(int id) {
+#if defined(APRIL_A_HOLD_SLEEP) && APRIL_A_HOLD_SLEEP
+  // Hold A on the player screen: no volume repeat, deep sleep once held long enough.
+  if (id == EVT_BTNLEFT && s_aSleepArmed) {
+    if ((uint32_t)(millis() - s_aHoldStartMs) + (uint32_t)BTN_PRESS_TICKS >= (uint32_t)APRIL_SLEEP_HOLD_MS) {
+      s_aSleepArmed = false;
+      lpId = -1;
+      Serial.println("[sleep] A held, going to deep sleep");
+      display.putRequest(NEWMODE, SLEEPING);
+      delay(40);
+      Serial.flush();
+      config.doSleepW();
+    }
+    return;
+  }
+#endif
   if (network.status != CONNECTED && network.status!=SDREADY && config.getMode() != PM_SDCARD) return;
   if (yoEveryMs((uint32_t)BTN_LONGPRESS_LOOP_DELAY, lpdelay)) {
     switch ((controlEvt_e)id) {

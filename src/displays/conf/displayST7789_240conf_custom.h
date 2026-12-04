@@ -22,6 +22,13 @@
 
 #define bootLogoTop     20
 
+/* April layout (YB-8): small station logo on the left, smaller clock on the right,
+   both sharing one band (y ~102..166) between the title lines and the VU meters. */
+#define APRIL_LOGO_SIZE    64
+#define APRIL_LOGO_LEFT    TFT_FRAMEWDT
+#define APRIL_LOGO_TOP     102
+#define APRIL_CLOCK_BASE   146   /* clock baseline (digits 35 px tall -> y 111..146, date under it) */
+
 /* SROLLS  */
 // ST7789_240 has no station-num / play-mode side widgets — use full header width.
 const ScrollConfig metaConf       PROGMEM = {{ TFT_FRAMEWDT, 4, 3, WA_CENTER }, 140, true, MAX_WIDTH, 5000, 5, 30 };
@@ -127,15 +134,13 @@ inline WidgetConfig getvuConf() {
 
 inline WidgetConfig getclockConf() {
   switch (config.store.vuLayout) {
-    case 1: case 2: case 3: return { 10, 155, 0, WA_RIGHT };
-    default: return { 0, 168, 0, WA_RIGHT };
+    default: return { 10, APRIL_CLOCK_BASE, 0, WA_RIGHT };
   }
 }
 
 inline WidgetConfig getWeatherIconConf() {
   switch (config.store.vuLayout) {
-    case 1: case 2: case 3: return { TFT_FRAMEWDT, 80, 2, WA_LEFT };
-    default: return { DSP_WIDTH - TFT_FRAMEWDT - 55, 100, 2, WA_LEFT };
+    default: return { APRIL_LOGO_LEFT, APRIL_LOGO_TOP, 2, WA_LEFT };
   }
 }
 
@@ -143,7 +148,7 @@ static constexpr ScrollConfig kDateBase = {
   { TFT_FRAMEWDT, 175, 5, WA_RIGHT }, 128, false, 202, 5000, 3, 35 };
 
 static inline uint16_t dateTopByLayout(uint8_t ly) {
-  switch (ly) { case 1: case 2: case 3: case 0: default: return 157; }
+  (void)ly; return APRIL_CLOCK_BASE + 2;
 }
 static inline uint16_t dateLeftByLayout(uint8_t ly) {
   (void)ly; return TFT_FRAMEWDT+6;
@@ -168,7 +173,7 @@ const char        bitrateFmt[]    PROGMEM = "%d kBs";
 /* MOVES  */
 inline MoveConfig getclockMove() {
   switch (config.store.vuLayout) {
-    case 1: case 2: case 3: default: return { 0, 155, -1 };
+    default: return { 0, APRIL_CLOCK_BASE, -1 };
   }
 }
 

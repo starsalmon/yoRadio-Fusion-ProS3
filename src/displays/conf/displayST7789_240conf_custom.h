@@ -52,7 +52,7 @@ const FillConfig  heapbarConf     PROGMEM = {{ 0, 239, 0, WA_LEFT }, DSP_WIDTH, 
 
 /* Footer (bitmap icons + DejaVu text — same idea as ILI9341 custom layout).
  * Volbar sits at y 220 (was 226) so the status row is not cramped against the bottom edge.
- * Battery (icon + % + charging bolt) fits in the gap between volume text and the Wi-Fi icon. */
+ * No speaker icon or volume % in this row (volume is the bar below). */
 #define VOLBAR_TOP         220
 #define ICON_BOTTOM_Y      (VOLBAR_TOP - 1)
 #define TEXT_BOTTOM_Y      (VOLBAR_TOP - 1)
@@ -75,20 +75,19 @@ const FillConfig  heapbarConf     PROGMEM = {{ 0, 239, 0, WA_LEFT }, DSP_WIDTH, 
 #define VOL_ICON_TOP       (ICON_BOTTOM_Y - VOL_ICON_H - 1)
 #define VOL_ICON_LEFT      ((DSP_WIDTH / 2) - 10)
 #define VOL_TEXT_LEFT      (VOL_ICON_LEFT + VOL_ICON_W + TEXT_ICON_SPACING)
-/* Wi-Fi keeps a 2 px right margin (was 8) to make room for the battery cluster. */
-#define RSSI_ICON_TOP      (ICON_BOTTOM_Y - RSSI_ICON_H - 1)
-#define RSSI_ICON_LEFT     (DSP_WIDTH - 2 - RSSI_ICON_W)          /* 214 */
 #define BAR_TEXT_TOP       (TEXT_BOTTOM_Y - 13)                  /* DejaVuSans8 line is 13 px; sit just above the volbar */
+/* Footer after dropping the speaker icon and volume % (shown on the volbar instead):
+ *   LAN 8 + IP 28..110, then BT at 116, then bolt+battery+% with gaps, Wi-Fi at 208.
+ *   "100%" is 31 px in DejaVuSans8. Bolt space is reserved so the row does not shift. */
 #define BT_ICON_TOP        (ICON_BOTTOM_Y - BT_ICON_H - 2)
-#define BT_ICON_LEFT       (VOL_ICON_LEFT - BT_ICON_W - TEXT_ICON_SPACING)
-/* Battery: fixed icon, percent left-anchored beside it. "100%" is 31 px in DejaVuSans8.
- * Icon starts after the longest volume text (VOL_TEXT_LEFT+31=161). Bolt overlays the
- * left of the battery body so a charge hint does not shift the row. */
-#define BAT_ICON_TOP       (ICON_BOTTOM_Y - BAT_ICON_H - 2)
-#define BAT_ICON_LEFT      (VOL_TEXT_LEFT + 31)                  /* 161 */
-#define BAT_TEXT_LEFT      (BAT_ICON_LEFT + BAT_ICON_W)          /* 183, no extra gap so "100%" ends at 214 */
+#define BT_ICON_LEFT       116
 #define BAT_BOLT_TOP       (ICON_BOTTOM_Y - BAT_BOLT_H - 1)
-#define BAT_BOLT_LEFT      (BAT_ICON_LEFT - 5)                   /* overlap the battery body */
+#define BAT_BOLT_LEFT      138
+#define BAT_ICON_TOP       (ICON_BOTTOM_Y - BAT_ICON_H - 2)
+#define BAT_ICON_LEFT      (BAT_BOLT_LEFT + BAT_BOLT_W + TEXT_ICON_SPACING)   /* 149 */
+#define BAT_TEXT_LEFT      (BAT_ICON_LEFT + BAT_ICON_W + TEXT_ICON_SPACING)   /* 173 */
+#define RSSI_ICON_TOP      (ICON_BOTTOM_Y - RSSI_ICON_H - 1)
+#define RSSI_ICON_LEFT     (DSP_WIDTH - TFT_FRAMEWDT - RSSI_ICON_W)           /* 208 */
 
 /* WIDGETS  */
 const WidgetConfig bootstrConf    PROGMEM = { 0, 152, 0, WA_CENTER };
@@ -98,7 +97,7 @@ const WidgetConfig  iptxtConf     PROGMEM = { IP_TEXT_LEFT, BAR_TEXT_TOP, 7, WA_
 const WidgetConfig ipiconConf     PROGMEM = { LAN_ICON_LEFT, LAN_ICON_TOP, 0, WA_LEFT };
 const WidgetConfig voliconConf    PROGMEM = { VOL_ICON_LEFT, VOL_ICON_TOP, 0, WA_LEFT };
 const WidgetConfig rssibarConf    PROGMEM = { RSSI_ICON_LEFT, RSSI_ICON_TOP, 0, WA_RIGHT };
-const WidgetConfig bticonConf     PROGMEM = { BT_ICON_LEFT, BT_ICON_TOP, 0, WA_LEFT };   /* BT output/receive icon, left of the speaker */
+const WidgetConfig bticonConf     PROGMEM = { BT_ICON_LEFT, BT_ICON_TOP, 0, WA_LEFT };   /* BT status (takes the old speaker/volume slot) */
 const WidgetConfig battxtConf     PROGMEM = { BAT_TEXT_LEFT, BAR_TEXT_TOP, 7, WA_LEFT };
 const WidgetConfig baticonConf    PROGMEM = { BAT_ICON_LEFT, BAT_ICON_TOP, 0, WA_LEFT };
 const WidgetConfig batchgConf     PROGMEM = { BAT_BOLT_LEFT, BAT_BOLT_TOP, 0, WA_LEFT };
@@ -166,7 +165,7 @@ inline WidgetConfig getWeatherIconConf() {
 }
 
 static constexpr ScrollConfig kDateBase = {
-  { APRIL_DATE_RIGHT, 175, 5, WA_RIGHT }, 128, false, APRIL_DATE_MAX_W, 5000, 3, 35 };
+  { APRIL_DATE_RIGHT, 175, 7, WA_RIGHT }, 128, false, APRIL_DATE_MAX_W, 5000, 3, 35 };
 
 static inline uint16_t dateTopByLayout(uint8_t ly) {
   (void)ly; return APRIL_CLOCK_BASE + 2;  /* 136: 2 px under the clock digits */

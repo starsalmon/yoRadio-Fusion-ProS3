@@ -481,6 +481,7 @@ void ScrollWidget::_setTextParams() {
 }
 
 bool ScrollWidget::_checkIsScrollNeeded() {
+  if (!_allowScroll) return false;
   return _textwidth > _width;
 }
 
@@ -2458,10 +2459,13 @@ void DateWidget::update() {
   uint16_t minW = (_gfxFont ? yoGlyphWidth(_gfxFont, 'W') : (uint8_t)CHARWIDTH) * 6;
   uint16_t maxW = dsp.width() > 10 ? dsp.width() - 10 : dsp.width();
 #if DSP_MODEL==DSP_ST7789_240
-  // April: no extra space-pad, and never let the clear box grow over the left-hand logo.
-  if (_gfxFont) desired = yoStringWidth(_gfxFont, dateBuf);
-  minW = 0;
-  maxW = (uint16_t)APRIL_DATE_MAX_W;
+  // April: fixed window to the right of the logo. Never shrink to the exact text
+  // width — "Friday - 04 December" in DejaVuSans11 is 160 px, which filled the
+  // box exactly and made the widget start scrolling (separator is '\007'),
+  // smearing glyphs across the band. Static, right-aligned, no scroll.
+  setAllowScroll(false);
+  minW = maxW = (uint16_t)APRIL_DATE_MAX_W;
+  desired = maxW;
 #endif
   if (desired < minW) desired = minW;
   if (desired > maxW) desired = maxW;

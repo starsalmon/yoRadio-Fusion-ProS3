@@ -151,12 +151,14 @@ class ScrollWidget: public TextWidget {
     void setWindowWidth(uint16_t w);
     void setScrollStepMs(uint16_t ms) { _scrolltime = (ms < 5 ? 5 : ms); }
     void setStopAfterCycle(bool v) { _stopAfterCycle = v; }
+    void setAllowScroll(bool allow) { _allowScroll = allow; if (!allow) _doscroll = false; }
   private:
     char *_sep;
     char *_window;
     int _winchars = 0;
     int16_t _x;
     bool _doscroll;
+    bool _allowScroll = true;
     uint8_t _scrolldelta;
     uint16_t _scrolltime;
     uint32_t _scrolldelay;

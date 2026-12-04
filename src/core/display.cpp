@@ -504,7 +504,9 @@ void Display::_buildPager(){
     _heapbar = new SliderWidget(heapbarConf, config.theme.buffer, config.theme.background, psramInit()?300000:1600 * config.store.abuff);
   #endif
   #ifndef HIDE_VOL
+    #if DSP_MODEL!=DSP_ST7789_240
     _voltxt = new TextWidget(voltxtConf, 10, false, config.theme.vol, config.theme.background);
+    #endif
   #endif
   #if !defined(HIDE_BAT) && (!defined(BATTERY_ENABLED) || (BATTERY_ENABLED != 0))
     _battxt = new TextWidget(battxtConf, 20, false, config.theme.rssi, config.theme.background);
@@ -524,6 +526,7 @@ void Display::_buildPager(){
       _ipIcon = new BitmapWidget(ipiconConf, ICON_LAN_16x18, ICON_LAN_W, ICON_LAN_H, config.theme.ip, config.theme.background, BitmapFormat::GFX_MSB);
     #endif
     #ifndef HIDE_VOL
+      #if DSP_MODEL!=DSP_ST7789_240
       {
         int vol = config.store.volume;
         if (vol > 100) vol = 100;
@@ -531,40 +534,41 @@ void Display::_buildPager(){
         // Speaker icon remains a speaker icon. BT output status is shown by a separate BT icon.
         const uint8_t* vbmp = (vol <= 33) ? ICON_VOL_MUTE_18 : (vol <= 66) ? ICON_VOL_DOWN_18 : ICON_VOL_UP_18;
         _volIcon = new BitmapWidget(voliconConf, vbmp, ICON_VOL_W, ICON_VOL_H, config.theme.vol, config.theme.background, BitmapFormat::GFX_MSB);
+      }
+      #endif
+    #endif
+    #if defined(BT_COMPANION_ENABLE) && (BT_COMPANION_ENABLE != 0)
+      {
+        // BT status icon (April: takes the old speaker/volume slot in the footer).
+        const auto rgb565 = [](uint8_t r, uint8_t g, uint8_t b) -> uint16_t {
+          return (uint16_t)(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3));
+        };
+        const uint16_t btBlue = rgb565(0, 130, 252);
+        const bool btRxIn = (config.getMode() == PM_BLUETOOTH);
+        const bool btOut = btRxIn || (config.store.outputDevice == 1);
+        const BtCompanionLinkState ls = btRxIn ? btcompanion_rxLinkState() : btcompanion_linkState();
 
-        #if defined(BT_COMPANION_ENABLE) && (BT_COMPANION_ENABLE != 0)
-          // BT output icon (left of speaker). When BT output is disabled, show a "BT off" icon
-          // in the same color as the speaker icon.
-          const auto rgb565 = [](uint8_t r, uint8_t g, uint8_t b) -> uint16_t {
-            return (uint16_t)(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3));
-          };
-          const uint16_t btBlue = rgb565(0, 130, 252);
-          const bool btRxIn = (config.getMode() == PM_BLUETOOTH);
-          const bool btOut = btRxIn || (config.store.outputDevice == 1);
-          const BtCompanionLinkState ls = btRxIn ? btcompanion_rxLinkState() : btcompanion_linkState();
-
-          const uint8_t* bbmp = ICON_BT_DISABLED_17x16;
-          uint16_t bfg = config.theme.vol;
-          if (btOut) {
-            bfg = btBlue;
-          const bool blinkOn = (((uint32_t)millis() / 500u) & 1u) != 0u;
-          if (ls == BtCompanionLinkState::SEARCHING) {
-            // Blink the searching icon on/off (not alternating with the plain BT glyph).
-            bbmp = ICON_BT_SEARCHING_17x16;
-            bfg = blinkOn ? btBlue : config.theme.background;
-          } else {
-            bfg = btBlue;
-            // Swap mapping:
-            // - CONNECTED (waiting for audio): show plain BT
-            // - AUDIO (flowing): show "connected" BT glyph
-            bbmp = (ls == BtCompanionLinkState::CONNECTED) ? ICON_BT_17x16
-                                                           : ICON_BT_CONNECTED_17x16; // AUDIO
-          }
-          } else {
-            bbmp = ICON_BT_DISABLED_17x16;
-          }
-          _btIcon = new BitmapWidget(bticonConf, bbmp, BT_ICON_W, BT_ICON_H, bfg, config.theme.background, BitmapFormat::GFX_MSB);
-        #endif
+        const uint8_t* bbmp = ICON_BT_DISABLED_17x16;
+        uint16_t bfg = config.theme.vol;
+        if (btOut) {
+          bfg = btBlue;
+        const bool blinkOn = (((uint32_t)millis() / 500u) & 1u) != 0u;
+        if (ls == BtCompanionLinkState::SEARCHING) {
+          // Blink the searching icon on/off (not alternating with the plain BT glyph).
+          bbmp = ICON_BT_SEARCHING_17x16;
+          bfg = blinkOn ? btBlue : config.theme.background;
+        } else {
+          bfg = btBlue;
+          // Swap mapping:
+          // - CONNECTED (waiting for audio): show plain BT
+          // - AUDIO (flowing): show "connected" BT glyph
+          bbmp = (ls == BtCompanionLinkState::CONNECTED) ? ICON_BT_17x16
+                                                         : ICON_BT_CONNECTED_17x16; // AUDIO
+        }
+        } else {
+          bbmp = ICON_BT_DISABLED_17x16;
+        }
+        _btIcon = new BitmapWidget(bticonConf, bbmp, BT_ICON_W, BT_ICON_H, bfg, config.theme.background, BitmapFormat::GFX_MSB);
       }
     #endif
     #if !defined(HIDE_BAT) && (!defined(BATTERY_ENABLED) || (BATTERY_ENABLED != 0))
@@ -2869,9 +2873,8 @@ void Display::_volume() {
 
   // Update footer icons first; they clear a small area, so we'll redraw the bar after.
   #if DSP_MODEL==DSP_ILI9341 || DSP_MODEL==DSP_ST7789_240
-    #ifndef HIDE_VOL
       #if defined(BT_COMPANION_ENABLE) && (BT_COMPANION_ENABLE != 0)
-        // BT output icon (left of speaker)
+        // BT status icon
         if (_btIcon) {
           const auto rgb565 = [](uint8_t r, uint8_t g, uint8_t b) -> uint16_t {
             return (uint16_t)(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3));
@@ -2900,7 +2903,8 @@ void Display::_volume() {
         }
       #endif
 
-      // Speaker volume icon
+      #ifndef HIDE_VOL
+      // Speaker volume icon (not used on April's 240x240 footer)
       if (_volIcon) {
         const uint8_t* vbmp = (vol <= 33) ? ICON_VOL_MUTE_18 : (vol <= 66) ? ICON_VOL_DOWN_18 : ICON_VOL_UP_18;
         #if defined(BT_COMPANION_ENABLE) && (BT_COMPANION_ENABLE != 0)
@@ -2908,7 +2912,7 @@ void Display::_volume() {
         #endif
         _volIcon->setBitmap(vbmp, ICON_VOL_W, ICON_VOL_H);
       }
-    #endif
+      #endif
   #endif
 
   #if defined(BT_COMPANION_ENABLE) && (BT_COMPANION_ENABLE != 0)

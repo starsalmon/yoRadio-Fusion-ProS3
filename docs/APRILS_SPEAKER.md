@@ -167,12 +167,15 @@ Idle auto sleep stays off.
 
 Station logo: fixed 64x64 slot at the left (x 8, y 90; 80x80 logos are scaled down, any vuLayout; the
 weather icon still takes the slot when weather is on). Clock: `dsfont35` (digit height 35), right-aligned
-with a 10 px margin, baseline y 134 (digits y 99-134). The date widget sits at y 136, right of the logo
-(clear box x 76-236, DejaVuSans11); the clock framebuffer no longer draws its own date (`HIDE_DATE`).
-VU meters start at y 170 (20 px boombox bars). The footer status row and 6 px volume bar sit at y 201-226
-(volbar top 220), leaving room under the bar. Battery icon + % are in that footer row. Constants are
-`APRIL_LOGO_*` / `APRIL_CLOCK_BASE` / `APRIL_DATE_*` / `VOLBAR_TOP` in `displayST7789_240conf_custom.h`;
-`DSP_MODEL==DSP_ST7789_240` is only used by this board.
+with a 10 px margin, baseline y 134 (digits y 99-134). The date is a static, right-aligned DejaVuSans8
+line in a fixed 160 px window at x 76, y 136 (does not scroll — a 160 px DejaVuSans11 string in a 160 px
+box used to smear). VU meters start at y 170 (20 px boombox bars).
+
+Footer (y 201-226, volbar top 220): LAN icon + IP, Bluetooth status at x 116, charging bolt + battery
+icon + percent (x 138 / 149 / 173, 2 px gaps, bolt space reserved), Wi-Fi at x 208. No speaker icon or
+volume percent in the row — volume is the bar underneath. Constants are `APRIL_LOGO_*` /
+`APRIL_CLOCK_BASE` / `APRIL_DATE_*` / `VOLBAR_TOP` / `BT_ICON_LEFT` / `BAT_*` in
+`displayST7789_240conf_custom.h`; `DSP_MODEL==DSP_ST7789_240` is only used by this board.
 
 ### Controls
 

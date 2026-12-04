@@ -156,18 +156,23 @@ GPIO15 is unused (vertical STEMMA only). GPIO44 is UART RX only (`MUTE_PIN` is 2
 The FeatherS3[D] has no VBAT ADC divider. Battery state comes from the onboard MAX17048 fuel gauge
 on I2C1 (SDA 8 / SCL 9, shared with the MPU; addresses 0x36 and 0x68). `BATTERY_INT` is GPIO2 (ALRT,
 input pull-up, not an ADC). `CHARGE_SENSE_PIN 34` (VBUS) still reports USB present. Do not define
-`BATTERY_ADC_PIN` or the MAX17048 path is skipped. Published over MQTT; the on-screen footer is
-hidden (`HIDE_BAT 1`, no 240x240 layout yet). At 5 % on battery (no USB) it deep-sleeps; Y wakes it.
+`BATTERY_ADC_PIN` or the MAX17048 path is skipped. The footer shows a 22x12 battery icon and a DejaVu
+percent (colorized by charge level) between the volume text and the Wi-Fi icon; a bolt overlays the
+left of the icon while USB is present or the gauge reports charging. MQTT still publishes the same
+reading. Updates about every 30 s (faster for a few samples after boot, and immediately on a USB
+sense change). At 5 % on battery (no USB) it deep-sleeps; any of the four buttons wakes it.
 Idle auto sleep stays off.
 
 ### Player layout (240x240)
 
-Station logo: fixed 64x64 slot at the left (x 8, y 102; 80x80 logos are scaled down, any vuLayout; the
-weather icon still takes the slot when weather is on). Clock: smaller `dsfont35` (digit height 35, was
-52), right-aligned with a 10 px margin, baseline y 146 with the date under it, so the logo and clock
-share one row (y ~102-166) between the title lines and the VU meters. The constants are
-`APRIL_LOGO_*` / `APRIL_CLOCK_BASE` in `displayST7789_240conf_custom.h`; `DSP_MODEL==DSP_ST7789_240` is
-only used by this board.
+Station logo: fixed 64x64 slot at the left (x 8, y 90; 80x80 logos are scaled down, any vuLayout; the
+weather icon still takes the slot when weather is on). Clock: `dsfont35` (digit height 35), right-aligned
+with a 10 px margin, baseline y 134 (digits y 99-134). The date widget sits at y 136, right of the logo
+(clear box x 76-236, DejaVuSans11); the clock framebuffer no longer draws its own date (`HIDE_DATE`).
+VU meters start at y 170 (20 px boombox bars). The footer status row and 6 px volume bar sit at y 201-226
+(volbar top 220), leaving room under the bar. Battery icon + % are in that footer row. Constants are
+`APRIL_LOGO_*` / `APRIL_CLOCK_BASE` / `APRIL_DATE_*` / `VOLBAR_TOP` in `displayST7789_240conf_custom.h`;
+`DSP_MODEL==DSP_ST7789_240` is only used by this board.
 
 ### Controls
 

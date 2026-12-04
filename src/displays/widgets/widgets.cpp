@@ -2457,6 +2457,12 @@ void DateWidget::update() {
 
   uint16_t minW = (_gfxFont ? yoGlyphWidth(_gfxFont, 'W') : (uint8_t)CHARWIDTH) * 6;
   uint16_t maxW = dsp.width() > 10 ? dsp.width() - 10 : dsp.width();
+#if DSP_MODEL==DSP_ST7789_240
+  // April: no extra space-pad, and never let the clear box grow over the left-hand logo.
+  if (_gfxFont) desired = yoStringWidth(_gfxFont, dateBuf);
+  minW = 0;
+  maxW = (uint16_t)APRIL_DATE_MAX_W;
+#endif
   if (desired < minW) desired = minW;
   if (desired > maxW) desired = maxW;
 

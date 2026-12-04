@@ -48,7 +48,11 @@
 #define BATTERY_VOLT_EMPTY 3.30f
 #define BATTERY_VOLT_FULL  4.20f
 #define CHARGE_SENSE_PIN 34
-#define HIDE_BAT 1              /* no battery footer layout for the 240x240 panel yet (MQTT still reports it) */
+/* Battery icon + % are in the 240x240 footer (MAX17048). Do not define HIDE_BAT — the widget
+ * path is #ifndef HIDE_BAT, so HIDE_BAT 0 would still hide it. Bolt overlays the icon when USB/charging. */
+#define FOOTER_BATTERY_COLORIZE 1
+#define HIDE_DATE 1             /* clock framebuffer is digits only; DateWidget draws the date under it */
+
 /******************************************/
 
 #define NEOSTATUS_ENABLE 1

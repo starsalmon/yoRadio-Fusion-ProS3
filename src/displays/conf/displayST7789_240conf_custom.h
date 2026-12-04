@@ -22,12 +22,15 @@
 
 #define bootLogoTop     20
 
-/* April layout (YB-8): small station logo on the left, smaller clock on the right,
-   both sharing one band (y ~102..166) between the title lines and the VU meters. */
+/* April layout: 64x64 station logo on the left, smaller clock on the right, one shared band
+   under the title lines. Date window is capped so its background stays to the right of the logo. */
 #define APRIL_LOGO_SIZE    64
 #define APRIL_LOGO_LEFT    TFT_FRAMEWDT
-#define APRIL_LOGO_TOP     102
-#define APRIL_CLOCK_BASE   146   /* clock baseline (digits 35 px tall -> y 111..146, date under it) */
+#define APRIL_LOGO_TOP     90    /* was 102; title2 (Bold12 at y 60, 19 px) ends at y 79 */
+#define APRIL_CLOCK_BASE   134   /* was 146; digits 35 px tall occupy y 99..134 */
+#define APRIL_DATE_RIGHT   4     /* WA_RIGHT margin */
+#define APRIL_DATE_GAP     4     /* gap between logo and date clear box */
+#define APRIL_DATE_MAX_W   (DSP_WIDTH - (APRIL_LOGO_LEFT + APRIL_LOGO_SIZE + APRIL_DATE_GAP) - APRIL_DATE_RIGHT) /* 160 */
 
 /* SROLLS  */
 // ST7789_240 has no station-num / play-mode side widgets — use full header width.
@@ -43,12 +46,14 @@ const ScrollConfig weatherConf    PROGMEM = {{ TFT_FRAMEWDT, 80, 2, WA_CENTER },
 const FillConfig   metaBGConf     PROGMEM = {{ 0, 0, 0, WA_LEFT }, DSP_WIDTH, 34, false };
 const FillConfig   metaBGConfLine PROGMEM = {{ 3, 33, 0, WA_CENTER }, DSP_WIDTH - 2, 1, true };
 const FillConfig   metaBGConfInv  PROGMEM = {{ 0, 34, 0, WA_LEFT }, DSP_WIDTH, 1, false };
-const FillConfig   volbarConf     PROGMEM = {{ TFT_FRAMEWDT, 240-TFT_FRAMEWDT-6, 0, WA_LEFT }, MAX_WIDTH, 6, true };
+const FillConfig   volbarConf     PROGMEM = {{ TFT_FRAMEWDT, 220, 0, WA_LEFT }, MAX_WIDTH, 6, true };
 const FillConfig  playlBGConf     PROGMEM = {{ 0, 107, 0, WA_LEFT }, DSP_WIDTH, 24, false };
 const FillConfig  heapbarConf     PROGMEM = {{ 0, 239, 0, WA_LEFT }, DSP_WIDTH, 1, false };
 
-/* Footer (bitmap icons + DejaVu text — same idea as ILI9341 custom layout) */
-#define VOLBAR_TOP         (240 - TFT_FRAMEWDT - 6)
+/* Footer (bitmap icons + DejaVu text — same idea as ILI9341 custom layout).
+ * Volbar sits at y 220 (was 226) so the status row is not cramped against the bottom edge.
+ * Battery (icon + % + charging bolt) fits in the gap between volume text and the Wi-Fi icon. */
+#define VOLBAR_TOP         220
 #define ICON_BOTTOM_Y      (VOLBAR_TOP - 1)
 #define TEXT_BOTTOM_Y      (VOLBAR_TOP - 1)
 #define TEXT_ICON_SPACING  2
@@ -58,6 +63,10 @@ const FillConfig  heapbarConf     PROGMEM = {{ 0, 239, 0, WA_LEFT }, DSP_WIDTH, 
 #define VOL_ICON_H         18
 #define BT_ICON_W          17
 #define BT_ICON_H          16
+#define BAT_BOLT_W         9
+#define BAT_BOLT_H         12
+#define BAT_ICON_W         22
+#define BAT_ICON_H         12
 #define RSSI_ICON_W        24
 #define RSSI_ICON_H        17
 #define LAN_ICON_TOP       (ICON_BOTTOM_Y - LAN_ICON_H)
@@ -66,11 +75,20 @@ const FillConfig  heapbarConf     PROGMEM = {{ 0, 239, 0, WA_LEFT }, DSP_WIDTH, 
 #define VOL_ICON_TOP       (ICON_BOTTOM_Y - VOL_ICON_H - 1)
 #define VOL_ICON_LEFT      ((DSP_WIDTH / 2) - 10)
 #define VOL_TEXT_LEFT      (VOL_ICON_LEFT + VOL_ICON_W + TEXT_ICON_SPACING)
+/* Wi-Fi keeps a 2 px right margin (was 8) to make room for the battery cluster. */
 #define RSSI_ICON_TOP      (ICON_BOTTOM_Y - RSSI_ICON_H - 1)
-#define RSSI_ICON_LEFT     (DSP_WIDTH - TFT_FRAMEWDT - RSSI_ICON_W)
-#define BAR_TEXT_TOP       (TEXT_BOTTOM_Y - 10)
+#define RSSI_ICON_LEFT     (DSP_WIDTH - 2 - RSSI_ICON_W)          /* 214 */
+#define BAR_TEXT_TOP       (TEXT_BOTTOM_Y - 13)                  /* DejaVuSans8 line is 13 px; sit just above the volbar */
 #define BT_ICON_TOP        (ICON_BOTTOM_Y - BT_ICON_H - 2)
 #define BT_ICON_LEFT       (VOL_ICON_LEFT - BT_ICON_W - TEXT_ICON_SPACING)
+/* Battery: fixed icon, percent left-anchored beside it. "100%" is 31 px in DejaVuSans8.
+ * Icon starts after the longest volume text (VOL_TEXT_LEFT+31=161). Bolt overlays the
+ * left of the battery body so a charge hint does not shift the row. */
+#define BAT_ICON_TOP       (ICON_BOTTOM_Y - BAT_ICON_H - 2)
+#define BAT_ICON_LEFT      (VOL_TEXT_LEFT + 31)                  /* 161 */
+#define BAT_TEXT_LEFT      (BAT_ICON_LEFT + BAT_ICON_W)          /* 183, no extra gap so "100%" ends at 214 */
+#define BAT_BOLT_TOP       (ICON_BOTTOM_Y - BAT_BOLT_H - 1)
+#define BAT_BOLT_LEFT      (BAT_ICON_LEFT - 5)                   /* overlap the battery body */
 
 /* WIDGETS  */
 const WidgetConfig bootstrConf    PROGMEM = { 0, 152, 0, WA_CENTER };
@@ -81,6 +99,9 @@ const WidgetConfig ipiconConf     PROGMEM = { LAN_ICON_LEFT, LAN_ICON_TOP, 0, WA
 const WidgetConfig voliconConf    PROGMEM = { VOL_ICON_LEFT, VOL_ICON_TOP, 0, WA_LEFT };
 const WidgetConfig rssibarConf    PROGMEM = { RSSI_ICON_LEFT, RSSI_ICON_TOP, 0, WA_RIGHT };
 const WidgetConfig bticonConf     PROGMEM = { BT_ICON_LEFT, BT_ICON_TOP, 0, WA_LEFT };   /* BT output/receive icon, left of the speaker */
+const WidgetConfig battxtConf     PROGMEM = { BAT_TEXT_LEFT, BAR_TEXT_TOP, 7, WA_LEFT };
+const WidgetConfig baticonConf    PROGMEM = { BAT_ICON_LEFT, BAT_ICON_TOP, 0, WA_LEFT };
+const WidgetConfig batchgConf     PROGMEM = { BAT_BOLT_LEFT, BAT_BOLT_TOP, 0, WA_LEFT };
 const WidgetConfig   rssiConf     PROGMEM = { TFT_FRAMEWDT, BAR_TEXT_TOP, 7, WA_RIGHT };
 const WidgetConfig numConf        PROGMEM = { 0, 120+30, 0, WA_CENTER };
 const WidgetConfig apNameConf     PROGMEM = { TFT_FRAMEWDT, 66, 2, WA_CENTER };
@@ -125,10 +146,10 @@ inline VUBandsConfig getbandsConf() {
 
 inline WidgetConfig getvuConf() {
   switch (config.store.vuLayout) {
-    case 1: return { TFT_FRAMEWDT, 186, 1, WA_CENTER };
-    case 2: return { TFT_FRAMEWDT, 186, 1, WA_CENTER };
-    case 3: return { TFT_FRAMEWDT, 186, 1, WA_CENTER };
-    default: return { TFT_FRAMEWDT, 186, 1, WA_LEFT };
+    case 1: return { TFT_FRAMEWDT, 170, 1, WA_CENTER };
+    case 2: return { TFT_FRAMEWDT, 170, 1, WA_CENTER };
+    case 3: return { TFT_FRAMEWDT, 170, 1, WA_CENTER };
+    default: return { TFT_FRAMEWDT, 170, 1, WA_LEFT };
   }
 }
 
@@ -145,13 +166,13 @@ inline WidgetConfig getWeatherIconConf() {
 }
 
 static constexpr ScrollConfig kDateBase = {
-  { TFT_FRAMEWDT, 175, 5, WA_RIGHT }, 128, false, 202, 5000, 3, 35 };
+  { APRIL_DATE_RIGHT, 175, 5, WA_RIGHT }, 128, false, APRIL_DATE_MAX_W, 5000, 3, 35 };
 
 static inline uint16_t dateTopByLayout(uint8_t ly) {
-  (void)ly; return APRIL_CLOCK_BASE + 2;
+  (void)ly; return APRIL_CLOCK_BASE + 2;  /* 136: 2 px under the clock digits */
 }
 static inline uint16_t dateLeftByLayout(uint8_t ly) {
-  (void)ly; return TFT_FRAMEWDT+6;
+  (void)ly; return APRIL_DATE_RIGHT;
 }
 
 inline ScrollConfig getDateConf(uint8_t ly) {

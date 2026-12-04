@@ -59,8 +59,8 @@ the same as the ProS3 (app0 at 0x10000, 5 MB per OTA slot). The current image us
 | Battery | | 2 (MAX17048 INT), 34 (VBUS) | `BATTERY_INT`, `CHARGE_SENSE_PIN` | IO2 is not a header pin and is not an ADC |
 | BT UART1 TX -> Node RX2 (16) | | **43** | `BT_COMPANION_UART_TX` | UART0 TX pad, GPIO-matrixed as UART1. Console stays USB CDC. The ROM prints its reset banner here, so the Node sees a brief junk burst on every Feather reset (same as the ProS3/HiGrow link). |
 | BT UART1 RX <- Node TX2 (17) | | **44** | `BT_COMPANION_UART_RX` | UART0 RX pad; UART RX only, no longer a boost/amp pin |
-| BT wake -> Node 33 | | unused (**255**) | `BT_COMPANION_WAKE_PIN` | No EXT0 wake; the Node is power-gated by LDO2 (cold-boots when 3V3_2 comes on) |
-| Node 3V3 | | **3V3_2** (LDO2, GPIO39) | `LDO2_ENABLE` | Node is powered only from LDO2. Off by default; on only during BT RX/TX and nodeflash. A power-cycle is the Node reset |
+| BT wake -> Node 33 | | unused (**255**) | `BT_COMPANION_WAKE_PIN` | No EXT0 wake yet; Node stays up while LDO2 is on (the whole awake period) and is cut in deep sleep |
+| Node 3V3 | | **3V3_2** (LDO2, GPIO39) | `LDO2_ENABLE` | Node is powered only from LDO2. ON for the whole Feather awake period (audio included, even when BT is idle). Off in deep sleep (GPIO39 held low) and during a nodeflash power-cycle (that cycle is the Node reset). Planned: boost SHDN also tied to 3V3_2 with a 4.7 k pulldown |
 | Node EN (reset) | | unused (**255**, was 16) | `BT_COMPANION_NODE_EN_PIN` | EN is not connected. GPIO16 (vertical STEMMA) is free |
 | Node IO0 (boot) | | **7** | `BT_COMPANION_NODE_BOOT_PIN` | open-drain, low only to enter the ROM loader, then cycle LDO2. Released / high-Z at boot so the Node's IO0 pull-up starts the app. On the long header (was GPIO15; Cain: cannot use 15) |
 | 5 V boost enable | | unused (**255**) | `BOOST_EN_PIN` | The panel needs 5 V, so the boost stays on and is not GPIO-driven. Override with `-DBOOST_EN_PIN=<gpio>` only if a shutdown pin is wired later |
@@ -132,10 +132,13 @@ GPIO15 is unused (vertical STEMMA only). GPIO44 is UART RX only (`MUTE_PIN` is 2
 - **LDO2 (GPIO39)** is an onsemi **NCP167BMX330TBG** 3.3 V, 700 mA LDO (FeatherS3[D] schematic
   `schematic-feathers3d-p1.pdf`; UM advertises 2× 700 mA). It powers the onboard RGB NeoPixel
   (GPIO40), the vertical STEMMA QT 3V3, and the Node. ALS (IO4) is on the main (LDO1) rail. The
-  HAT 3V3 / display stay on LDO1. **LDO2 is off by default** and is turned on only while the BT
-  companion is needed (phone RX, or TX to BT headphones) and during `nodeflash`. After `MODE TX`
-  releases the I2S bus, or when leaving BT, LDO2 is cut. The onboard NeoPixel is unpowered (dark)
-  whenever LDO2 is off; NeoStatus is left as-is (Cain: no firmware change needed on GPIO40).
+  HAT 3V3 / display stay on LDO1. **LDO2 is ON whenever the Feather is awake** (audio included),
+  even when BT is idle, so the Node stays running. It is driven LOW and pad-held in deep sleep,
+  and is power-cycled only for `nodeflash`. After Cain wires the Pololu S7V8F5 (reg09b) SHDN pin
+  to 3V3_2 with a 4.7 k pulldown to GND, sleep will also cut 5 V (panel backlight). Until that
+  rewire, the existing boost still runs on its own. AMP_EN still waits `AMP_EN_AFTER_BOOST_MS`
+  after LDO2 rises, then `AMP_EN_AFTER_I2S_MS`, so the startup order is ready for the rewire.
+  The onboard NeoPixel is powered with LDO2 (dark in sleep); NeoStatus is left as-is.
   UART TX (GPIO43, would idle high) and Node IO0 (GPIO7) are detached / high-Z while the Node is
   unpowered. I2S and UART already have 100 Ω series resistors, so shared I2S to the amp
   (GPIO 17/18/14, also wired to the Node) is left running during radio play.
@@ -194,10 +197,11 @@ volume percent in the row — volume is the bar underneath. Constants are `APRIL
 (`ORIENT_QUARTER_OFFSET 2`), so that button's *role* is MODE; sleep is bound to the physical
 button (and still also to role-A, the top-left of the displayed screen). It shows
 SLEEPING, waits for every button to be released (so letting go of A does not wake it), turns the
-backlight, amp and the Node (LDO2) off, then deep-sleeps. All four buttons wake it: A/B/X/Y are GPIO
+amp off, then drives LDO2 (GPIO39) low and pad-holds it through deep sleep (Node off; 5 V / backlight
+will also drop once boost SHDN is wired to 3V3_2). All four buttons wake it: A/B/X/Y are GPIO
 5/6/12/11, all RTC GPIOs on the ESP32-S3 (0-21), armed as ext1 any-low (`WAKE_PIN1..4`) with the internal
-RTC pull-ups kept powered (`ESP_PD_DOMAIN_RTC_PERIPH` on). Wake is a full reboot (same as a cold boot, the
-Node is power-cycled with LDO2); the press that woke it is ignored so it does not also change volume/mode.
+RTC pull-ups kept powered (`ESP_PD_DOMAIN_RTC_PERIPH` on). Wake is a full reboot (same as a cold boot:
+LDO2 comes back on, the Node cold-boots); the press that woke it is ignored so it does not also change volume/mode.
 
 A/B volume direction is swapped by `BTN_VOLUME_INVERT_LR`. The station / SD list direction uses
 `BTN_STATIONS_INVERT_LR 0`: A (top-left of the displayed screen) moves the cursor up, B (bottom-left)
@@ -254,9 +258,10 @@ quarter-turn (1 and 3) gravity mapping is unverified on this board.
 
 Node GPIO numbers are unchanged (TX 17, RX 16, WAKE 33 still defined but unused). The Feather does
 not drive a wake pin and does not wire EN. The Node stays awake while 3V3_2 is on (`AUTO_SLEEP_IDLE_MS 0`
-on the companion branch) and is powered off when the Feather deep-sleeps (LDO2 off). A fresh boot
-is an LDO2 power-cycle. The Node firmware change is comment + auto-sleep disabled on
-`cursor/april-feather-uart-43-44`.
+on the companion branch) — which is now the whole Feather awake period — and is powered off when the
+Feather deep-sleeps (LDO2 off, GPIO39 held low). A nodeflash LDO2 cycle is the Node reset / download-mode
+entry. Node sleep/wake over GPIO7 is not enabled yet. The Node firmware change is comment + auto-sleep
+disabled on `cursor/april-feather-uart-43-44`.
 
 Receive name: "April's Speaker". Only one side drives the shared I2S lines; the Node sets them to
 high-impedance inputs first thing in `setup()` and whenever it is not the active source.

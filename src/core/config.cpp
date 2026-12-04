@@ -1,5 +1,6 @@
 #include "dsplog.h"
 #include "options.h"
+#include "ldo2ctrl.h"
 #include "config.h"
 #include "../screensavers/screensaver.h"
 #include "../screensavers/ss_caps.h"
@@ -2527,12 +2528,10 @@ void Config::doSleep() {
     delay(3);
 #endif
     // If peripherals (TFT/DAC/etc) are powered from an AUX rail, turn it off.
-    // April: this also cuts 3V3_2 to the Node (and the onboard NeoPixel).
-#ifdef LDO2_ENABLE
-    #if LDO2_ENABLE != 255
+    // April: cut LDO2 after AMP_EN is off (once boost SHDN is on 3V3_2, this also drops 5 V).
+#if defined(LDO2_ENABLE) && (LDO2_ENABLE != 255) && !defined(YORADIO_BOARD_APRILS_SPEAKER)
       pinMode(LDO2_ENABLE, OUTPUT);
       digitalWrite(LDO2_ENABLE, LOW);
-    #endif
 #endif
     uint64_t mask = 0;
     armWakePin(WAKE_PIN1, mask);
@@ -2543,6 +2542,7 @@ void Config::doSleep() {
     esp_sleep_enable_timer_wakeup(config.sleepfor * 60ULL * 1000000ULL);
     player_boostHardOff(true);   // amp off and latched low through deep sleep (no wake pop)
 #ifdef YORADIO_BOARD_APRILS_SPEAKER
+    ldo2_holdOffForSleep();
     // Buttons have no external pull-ups: keep the RTC peripheral domain (RTC pull-ups) powered.
     esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);
 #endif
@@ -2575,12 +2575,10 @@ void Config::doSleepW() {
     neostatusArmForDeepSleep();
 #endif
     // If peripherals (TFT/DAC/etc) are powered from an AUX rail, turn it off.
-    // April: this also cuts 3V3_2 to the Node (and the onboard NeoPixel).
-#ifdef LDO2_ENABLE
-    #if LDO2_ENABLE != 255
+    // April: leave LDO2 up through the sleep cue / NeoPixel pulse; hold it off just before sleep.
+#if defined(LDO2_ENABLE) && (LDO2_ENABLE != 255) && !defined(YORADIO_BOARD_APRILS_SPEAKER)
       pinMode(LDO2_ENABLE, OUTPUT);
       digitalWrite(LDO2_ENABLE, LOW);
-    #endif
 #endif
     uint64_t mask = 0;
     armWakePin(WAKE_PIN1, mask);
@@ -2627,6 +2625,7 @@ void Config::doSleepW() {
 
     player_boostHardOff(true);   // amp off and latched low through deep sleep (no wake pop)
 #ifdef YORADIO_BOARD_APRILS_SPEAKER
+    ldo2_holdOffForSleep();
     // Buttons have no external pull-ups: keep the RTC peripheral domain (RTC pull-ups) powered.
     esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);
 #endif

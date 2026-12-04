@@ -111,16 +111,19 @@ extern IRrecv         irrecv;
 extern decode_results irResults;
 
 #if defined(YORADIO_BOARD_APRILS_SPEAKER)
-// u.FL as early as possible, before setup() / WiFi init. LDO2 stays OFF until BT or nodeflash.
+// u.FL as early as possible, before setup() / WiFi init. LDO2 ON for the whole awake period
+// (AMP_EN is driven low first so the amp stays off during boost soft-start).
 static void __attribute__((constructor)) yoradio_early_april_hw() {
   #if defined(RF_SWITCH) && (RF_SWITCH != 255) && defined(APRIL_USE_EXTERNAL_ANTENNA) && (APRIL_USE_EXTERNAL_ANTENNA)
     gpio_hold_dis((gpio_num_t)RF_SWITCH);
     gpio_set_direction((gpio_num_t)RF_SWITCH, GPIO_MODE_OUTPUT);
     gpio_set_level((gpio_num_t)RF_SWITCH, 1);  // HIGH = u.FL
   #endif
-  // High-Z pads that can back-power the unpowered Node, then hold LDO2 off.
-  // UART TX idles high; Node IO0 is open-drain. NeoPixel (GPIO40) is left to NeoStatus
-  // (Cain: no change needed; 100 R already on I2S/UART).
+  // AMP_EN low before 3V3_2 rises (once boost SHDN is wired to LDO2, 5 V will come up here).
+  player_audioRailsEarlyOff();
+  // UART TX / Node IO0 high-Z until the companion UART attaches; they must not sit driven
+  // while LDO2 is still coming out of a sleep hold, and TX must not back-power a Node that
+  // is off in deep sleep (hold released, LDO2 not yet high).
   auto hz = [](int pin) {
     if (pin == 255 || pin < 0) return;
     gpio_hold_dis((gpio_num_t)pin);
@@ -139,7 +142,7 @@ static void __attribute__((constructor)) yoradio_early_april_hw() {
 #endif
   hz(15);  // vertical STEMMA, unused
   hz(16);
-  ldo2_initOff();
+  ldo2_initOn();
 }
 #endif
 

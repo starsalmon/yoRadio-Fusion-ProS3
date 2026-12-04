@@ -12,8 +12,9 @@
  * Onboard only: IO4 ALS, IO34 VBUS, IO39 LDO2 EN, IO40 RGB, IO41 antenna switch (LOW=onboard,
  * HIGH=u.FL; leave alone), USB 19/20, straps 45/46. IO2 is the MAX17048 INT line, not a VBAT ADC.
  * IO15/IO16 are on the vertical STEMMA QT (LDO2) only. Strapping on the header: IO0 (BOOT) and IO3
- * (AMP_EN). The 5 V boost stays on (not GPIO-driven). AMP_EN is GPIO3 (HAT pin 22). Node EN is not
- * wired; the Node is powered only from 3V3_2 (LDO2, GPIO39) so a power-cycle is the reset.
+ * (AMP_EN). AMP_EN is GPIO3 (HAT pin 22). LDO2 (GPIO39) is ON whenever the Feather is awake
+ * (it powers the Node, and will also enable the 5 V boost once SHDN is wired to 3V3_2).
+ * Node EN is not wired; the Node is powered only from 3V3_2, so a nodeflash LDO2 cycle is the reset.
  * Node IO0 (boot) is GPIO7 (open-drain, released / high-Z at boot so the Node starts its app).
  * GPIO15 is unused. GPIO41 RF switch is driven HIGH for the u.FL antenna when
  * APRIL_USE_EXTERNAL_ANTENNA is 1. Flash 16 MB QSPI, PSRAM 8 MB QSPI — same as PlatformIO board
@@ -29,9 +30,12 @@
 
 /******************************************/
 /* FeatherS3 LDO2 (3V3_2): IO39 HIGH enables it; it powers the onboard RGB LED, the vertical STEMMA
- * QT 3V3, and the Node. April: OFF by default; ON only while the BT companion is in use (RX or TX)
- * or during nodeflash. Driven LOW in doSleep / doSleepW as well. UART TX and Node IO0 are
- * high-Z while it is off so they cannot back-power the Node. */
+ * QT 3V3, and the Node. April: ON for the whole awake period (audio included), including when BT
+ * is idle. Driven LOW and pad-held in doSleep / doSleepW. The only other off is a nodeflash
+ * power-cycle. After Cain wires the boost SHDN to 3V3_2 (4.7 k pulldown to GND), LDO2 also
+ * enables 5 V; AMP_EN waits AMP_EN_AFTER_BOOST_MS after LDO2 rises. Until that rewire, the
+ * existing boost still runs on its own. UART TX and Node IO0 are high-Z while LDO2 is off so
+ * they cannot back-power the Node. */
 #define LDO2_ENABLE   39
 /* Infineon BGS12WN6 RF switch (onboard, not a header pin): LOW = chip antenna, HIGH = u.FL.
  * Driven HIGH as early as the static constructor, before WiFi init. Set to 0 to use the chip ant. */
@@ -165,7 +169,7 @@
 #define BT_COMPANION_UART_BAUD 115200
 #define BT_COMPANION_UART_TX   43   /* -> Node RX2 GPIO16 */
 #define BT_COMPANION_UART_RX   44   /* <- Node TX2 GPIO17 */
-#define BT_COMPANION_WAKE_PIN  255  /* no EXT0 wake; Node is power-gated by LDO2 */
+#define BT_COMPANION_WAKE_PIN  255  /* no EXT0 wake; Node is cut only when LDO2 is off (sleep / nodeflash) */
 #define BT_COMPANION_NODE_EN_PIN   255 /* EN is not connected; reset = LDO2 (3V3_2) power-cycle */
 #define BT_COMPANION_NODE_BOOT_PIN 7   /* -> Node IO0 (boot), open-drain: low = download, released/high-Z at boot */
 #define BT_COMPANION_WAKE_PULSE_MS 600
@@ -195,8 +199,11 @@
 
 /********************************************/
 #define BIAMP_ENABLE 0          /* software DSP bi-amp — off (hardware bi-amp via L/R amp) */
-/* 5 V boost (Pololu / MOSFET): the panel needs 5 V, so the boost stays on and is not GPIO-driven.
- * Override with -DBOOST_EN_PIN=<gpio> only if a shutdown pin is wired later. */
+/* 5 V boost (Pololu S7V8F5 / reg09b): not GPIO-driven (BOOST_EN_PIN 255). Planned wiring:
+ * boost SHDN to LDO2 3V3_2, with a 4.7 k pulldown to GND, so sleep (LDO2 off) also cuts 5 V.
+ * Until that rewire, the boost stays on by itself. AMP_EN still waits AMP_EN_AFTER_BOOST_MS
+ * after LDO2 is up, then the usual AMP_EN_AFTER_I2S_MS, so the order is ready for the rewire.
+ * Override with -DBOOST_EN_PIN=<gpio> only if a separate enable pin is wired later. */
 #ifndef BOOST_EN_PIN
   #define BOOST_EN_PIN 255
 #endif

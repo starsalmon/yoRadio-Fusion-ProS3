@@ -32,8 +32,10 @@
 #define BT_COMPANION_WAKE_PULSE_MS 80
 #endif
 // April: Node EN and wake are unwired; the Node is powered from Feather LDO2 (3V3_2).
-// It cold-boots when LDO2 comes on and is cut when the Feather deep-sleeps. Do not send
-// SLEEP (no way to EXT0-wake it). A fresh boot is an LDO2 power-cycle.
+// LDO2 stays on for the whole Feather awake period, so the Node stays running even when
+// BT is idle. Do not send SLEEP (no EXT0 wake wire yet). Do not cycle LDO2 to reset the
+// Node while awake — once boost SHDN is on 3V3_2 that would also drop 5 V. Power-cycle
+// is only for nodeflash; sleep is what cuts 3V3_2.
 #if defined(YORADIO_BOARD_APRILS_SPEAKER) && defined(LDO2_ENABLE) && (LDO2_ENABLE != 255)
 #define BTC_NODE_POWER_GATED 1
 #else
@@ -132,7 +134,6 @@ static void sendSleepLine();
 static void aprilParkBus();
 static void aprilUartAttach();
 static bool aprilRailOnAndPong();
-static void aprilRailOff();
 static bool waitForPong(uint32_t timeoutMs);
 
 static void rxHandoverAdvance() {
@@ -142,7 +143,7 @@ static void rxHandoverAdvance() {
       break;
     case RxHandoverStep::ResetSleepWait:
 #if BTC_NODE_POWER_GATED
-      // Should usually be skipped (rxResetHiGrow power-cycles and jumps to EnterWake).
+      // Should usually be skipped (rxResetHiGrow jumps to EnterWake).
       companionPowerCycle();
       s_rxHgFresh = true;
       s_pingTries = 0;
@@ -175,8 +176,7 @@ static void rxHandoverAdvance() {
           // shutting down). Re-pulse wake every other retry; harmless while it's awake.
           if ((s_pingTries & 1u) == 0u) wakePulse();
 #if BTC_NODE_POWER_GATED
-          // No EXT0 wire: one LDO2 cycle mid-retry if it still hasn't answered.
-          if (s_pingTries == 4) companionPowerCycle();
+          // Do not cycle LDO2 mid-retry: it would drop 5 V once boost SHDN is on 3V3_2.
 #endif
           sendLine("PING");
           s_rxStepAtMs = now;
@@ -265,9 +265,7 @@ static void rxHandoverAdvance() {
       if (s_gotBusReleased) {
         s_gotBusReleased = false;
         sendSleepLine();
-#if BTC_NODE_POWER_GATED
-        aprilRailOff();
-#endif
+        // April: leave LDO2 on (Node stays up while the Feather is awake).
         s_rxActive = false;
         s_rxMuted = false;
         s_rxMasterAtMs = 0;
@@ -281,9 +279,7 @@ static void rxHandoverAdvance() {
       } else if ((uint32_t)(now - s_rxStepAtMs) >= 4000u) {
         Serial.println("[BT2] RX exit: BUS_HIGROW_RELEASED timeout");
         sendSleepLine();
-#if BTC_NODE_POWER_GATED
-        aprilRailOff();
-#endif
+        // April: leave LDO2 on.
         s_rxActive = false;
         s_rxMuted = false;
         s_rxMasterAtMs = 0;
@@ -505,17 +501,16 @@ static void wakePulse() {
 
 static void companionPowerCycle() {
 #if BTC_NODE_POWER_GATED
-  Serial.println("[BTC] Node power-cycle (LDO2 3V3_2)");
-  aprilParkBus();
-  ldo2_powerCycle(150, 400);
+  // Intentionally no LDO2 cycle while the Feather is awake (see file header).
+  // Keep the UART attached so a later PING can still reach a running Node.
   aprilUartAttach();
 #endif
 }
 
 static void sendSleepLine() {
 #if BTC_NODE_POWER_GATED
-  // No EXT0 wake wire: SLEEP would stick the Node until the next LDO2 cycle.
-  // Leave it running while the Feather is awake; doSleep cuts 3V3_2.
+  // No EXT0 wake wire: SLEEP would stick the Node until the next sleep (LDO2 off).
+  // Leave it running while the Feather is awake.
 #else
   sendLine("SLEEP");
 #endif
@@ -553,18 +548,10 @@ static void aprilUartAttach() {
 #endif
 }
 
-static void aprilRailOff() {
-#if BTC_NODE_POWER_GATED
-  aprilParkBus();
-  ldo2_set(false);
-  Serial.println("[BTC] LDO2 OFF (Node unpowered)");
-#endif
-}
-
 static bool aprilRailOnAndPong() {
 #if BTC_NODE_POWER_GATED
   if (!ldo2_isOn()) {
-    aprilParkBus();
+    // Should already be on from boot; this is only a safety net (e.g. after a failed hold).
     ldo2_set(true);
     Serial.println("[BTC] LDO2 ON (Node booting)");
     delay(500);  // cold boot, UART up after ~300 ms + init
@@ -577,8 +564,7 @@ static bool aprilRailOnAndPong() {
     sendLine("PING");
     if (waitForPong(500)) return true;
   }
-  Serial.println("[BTC] no PONG, cycling LDO2");
-  companionPowerCycle();
+  Serial.println("[BTC] no PONG (LDO2 left on; not cycling)");
   sendLine("PING");
   return waitForPong(1000);
 #else
@@ -607,9 +593,7 @@ void btcompanion_forceSleep() {
   sendLine("DISCONNECT");
   delay(80);
   sendSleepLine();
-#if BTC_NODE_POWER_GATED
-  aprilRailOff();
-#endif
+  // April: leave LDO2 on.
 }
 
 static bool waitForUartContains(const char *needle, uint32_t timeoutMs) {
@@ -642,13 +626,13 @@ void btcompanion_init() {
   Serial.println("##[BOOT]#\tBT companion: compiled in, DISABLED (BT_COMPANION_PINS_TODO: UART/wake pins not confirmed)");
   return;
 #endif
-  // Wake pin held low by default (unused on April; Node is LDO2-gated).
+  // Wake pin held low by default (unused on April; Node stays up with LDO2).
   if (BT_COMPANION_WAKE_PIN != 255) {
     pinMode(BT_COMPANION_WAKE_PIN, OUTPUT);
     digitalWrite(BT_COMPANION_WAKE_PIN, LOW);
   }
 #if BTC_NODE_POWER_GATED
-  aprilRailOff();  // LDO2 off, UART TX / IO0 / NeoPixel high-Z
+  // LDO2 is already on; attach UART when BT is used. Node stays running.
   s_lastPongMs = millis();
 #else
   s_btUart.begin(BT_COMPANION_UART_BAUD, SERIAL_8N1, BT_COMPANION_UART_RX, BT_COMPANION_UART_TX);
@@ -760,7 +744,7 @@ void btcompanion_setEnabled(bool enable) {
     display.putRequest(DRAWVOL);
 #if BTC_NODE_POWER_GATED
     if (!aprilRailOnAndPong()) {
-      Serial.println("[BT2] Node did not PONG after LDO2 on");
+      Serial.println("[BT2] Node did not PONG");
     }
 #else
     wakePulse();
@@ -804,13 +788,10 @@ void btcompanion_setEnabled(bool enable) {
   } else {
     s_link = BtCompanionLinkState::OFF;
     display.putRequest(DRAWVOL);
-    // Best-effort clean disconnect, then cut LDO2 (April) or SLEEP (HiGrow).
+    // Best-effort clean disconnect, then SLEEP (HiGrow). April leaves LDO2 on.
     sendLine("DISCONNECT");
     delay(150);
     sendSleepLine();
-#if BTC_NODE_POWER_GATED
-    aprilRailOff();
-#endif
   }
 }
 
@@ -830,7 +811,7 @@ void btcompanion_pump() {
 
 static void rxResetHiGrow(const char *why) {
 #if BTC_NODE_POWER_GATED
-  Serial.printf("[BT2] Node reset (LDO2 cycle): %s\n", why ? why : "");
+  Serial.printf("[BT2] Node reset (UART only, LDO2 left on): %s\n", why ? why : "");
 #else
   Serial.printf("[BT2] HiGrow reset (SLEEP + wake): %s\n", why ? why : "");
   sendLine("SLEEP");
@@ -1075,7 +1056,7 @@ void btcompanion_enterRxMode(const char* localName) {
 
 #if BTC_NODE_POWER_GATED
   if (!aprilRailOnAndPong()) {
-    Serial.println("[BT2] RX: Node did not PONG after LDO2 on");
+    Serial.println("[BT2] RX: Node did not PONG");
   }
 #else
   wakePulse();

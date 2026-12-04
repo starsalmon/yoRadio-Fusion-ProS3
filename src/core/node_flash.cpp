@@ -146,7 +146,8 @@ static void runBridge() {
 }
 
 void nodeflash_boot() {
-  // Normal boot: leave LDO2 off (April). Only the flash-bridge path powers the Node.
+  // Normal boot: LDO2 was already turned on in the early constructor (April). The
+  // flash-bridge path power-cycles it with IO0 held low, then leaves it on.
   if (kNodeEnPin != 255) nodeLine(kNodeEnPin, false);
   nodeLine(BT_COMPANION_NODE_BOOT_PIN, false);
   const uint32_t m = s_nodeflashMagic;

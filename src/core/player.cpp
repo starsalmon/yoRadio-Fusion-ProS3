@@ -2,6 +2,7 @@
 #include "dsplog.h"
 // Modified ("vol_step") by Tamás Várai
 #include "options.h"
+#include "ldo2ctrl.h"
 #include "player.h"
 #include "boostprobe.h"
 #include "config.h"
@@ -635,7 +636,13 @@ static void audioRailsApply(bool on, bool sequential) {
     if (sequential && ampPin != 255) {
       // Boost present: wait after the rail comes up. Boost unused (April): I2S is already
       // clocking when setOutputPins(true) runs; a short settle before SD_MODE avoids a pop.
+      // April also waits out AMP_EN_AFTER_BOOST_MS from LDO2-on (boost SHDN will be 3V3_2).
+#if defined(YORADIO_BOARD_APRILS_SPEAKER)
+      ldo2_waitBoostSettle();
+      audioRailsDelayMs(AMP_EN_AFTER_I2S_MS);
+#else
       audioRailsDelayMs((boostPin != 255) ? AMP_EN_AFTER_BOOST_MS : AMP_EN_AFTER_I2S_MS);
+#endif
     }
     audioRailsWritePin(ampPin, true, AMP_EN_ON);
   } else {

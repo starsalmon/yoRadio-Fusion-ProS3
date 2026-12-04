@@ -169,10 +169,26 @@
 #define BT_COMPANION_UART_BAUD 115200
 #define BT_COMPANION_UART_TX   43   /* -> Node RX2 GPIO16 */
 #define BT_COMPANION_UART_RX   44   /* <- Node TX2 GPIO17 */
-#define BT_COMPANION_WAKE_PIN  255  /* no EXT0 wake; Node is cut only when LDO2 is off (sleep / nodeflash) */
+#define BT_COMPANION_WAKE_PIN  255  /* no dedicated wake wire; Node wake is the GPIO7 -> Node IO0 pulse (APRIL_NODE_WAKE_PULSE_MS) */
 #define BT_COMPANION_NODE_EN_PIN   255 /* EN is not connected; reset = LDO2 (3V3_2) power-cycle */
 #define BT_COMPANION_NODE_BOOT_PIN 7   /* -> Node IO0 (boot), open-drain: low = download, released/high-Z at boot */
-#define BT_COMPANION_WAKE_PULSE_MS 600
+#define BT_COMPANION_WAKE_PULSE_MS 600   /* unused on April (HiGrow/ProS3 only); see APRIL_NODE_WAKE_PULSE_MS */
+/* Node deep-sleep wake: the Node sleeps on EXT0 GPIO0 (active LOW, RTC pull-up + board 10k). To wake
+ * it the Feather pulls GPIO7 (open-drain, Node IO0) LOW for APRIL_NODE_WAKE_PULSE_MS then releases it
+ * to high-Z. Keep it SHORT (2..10 ms): if IO0 is still low when the Node's wake reset samples the boot
+ * strap it enters download mode. Never use the 600 ms pulse, never cycle LDO2 to wake. Tune on the bench. */
+#ifndef APRIL_NODE_WAKE_PULSE_MS
+  #define APRIL_NODE_WAKE_PULSE_MS 5
+#endif
+#ifndef APRIL_NODE_PING_MS
+  #define APRIL_NODE_PING_MS 300          /* "already awake?" PING timeout before pulsing */
+#endif
+#ifndef APRIL_NODE_WAKE_WAIT_MS
+  #define APRIL_NODE_WAKE_WAIT_MS 1800    /* after a pulse: wait this long for READY/PONG, then retry once */
+#endif
+#ifndef APRIL_NODE_SLEEP_SETTLE_MS
+  #define APRIL_NODE_SLEEP_SETTLE_MS 1500 /* after sending SLEEP, let the Node finish shutting down before re-waking */
+#endif
 #define BT_RX_VOL_GAIN_PCT 100
 #define BT_COMPANION_SINK_NAME "HiFi-IIS"
 #define BT_COMPANION_RX_LOCAL_NAME "April's Speaker"

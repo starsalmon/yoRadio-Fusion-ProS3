@@ -37,6 +37,7 @@ One command per line, `\n` terminated.
 | Command | Reply | Notes |
 |---------|-------|-------|
 | `PING` | `PONG` | |
+| *(unsolicited)* | `READY wake=<ext0\|boot>` | April Node only: sent once after boot / wake from deep sleep; the Feather treats it as a PONG |
 | `STATUS` | `STATUS ...` (below) | Polled; in RX it also replays cached `META` |
 | `CONNECT <name>` | `OK connect '<name>'` | TX only: scan and connect to the sink by name |
 | `DISCONNECT` | `OK disconnect` | |
@@ -67,7 +68,7 @@ and `POS` (album on the second title line, progress bar); the companion only sen
 
 ### Receive handover (radio enters Bluetooth mode)
 
-1. Wake pulse (600 ms high), then `PING` every 500 ms until `PONG` (up to ~5 s).
+1. April: `PING`; if no `PONG`, GPIO7 low 5 ms (`APRIL_NODE_WAKE_PULSE_MS`) then release, wait for `READY`/`PONG`, retry once. Other boards: wake pulse (600 ms high), then `PING` every 500 ms until `PONG` (up to ~5 s).
 2. `STATUS`. If the companion is already `mode=rx bt=1` (e.g. the radio rebooted), keep the phone
    connected and just resync volume.
 3. Otherwise, if the companion was not freshly booted, reset it first (`SLEEP`, wait, wake). Only a

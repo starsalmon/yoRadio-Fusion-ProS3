@@ -59,10 +59,10 @@ the same as the ProS3 (app0 at 0x10000, 5 MB per OTA slot). The current image us
 | Battery | | 2 (MAX17048 INT), 34 (VBUS) | `BATTERY_INT`, `CHARGE_SENSE_PIN` | IO2 is not a header pin and is not an ADC |
 | BT UART1 TX -> Node RX2 (16) | | **43** | `BT_COMPANION_UART_TX` | UART0 TX pad, GPIO-matrixed as UART1. Console stays USB CDC. The ROM prints its reset banner here, so the Node sees a brief junk burst on every Feather reset (same as the ProS3/HiGrow link). |
 | BT UART1 RX <- Node TX2 (17) | | **44** | `BT_COMPANION_UART_RX` | UART0 RX pad; UART RX only, no longer a boost/amp pin |
-| BT wake -> Node 33 | | unused (**255**) | `BT_COMPANION_WAKE_PIN` | No EXT0 wake yet; Node stays up while LDO2 is on (the whole awake period) and is cut in deep sleep |
+| BT wake -> Node 33 | | unused (**255**) | `BT_COMPANION_WAKE_PIN` | No dedicated wake wire. The Node wakes from its own deep sleep on **IO0** (see the Node IO0 row: GPIO7 short pulse) |
 | Node 3V3 | | **3V3_2** (LDO2, GPIO39) | `LDO2_ENABLE` | Node is powered only from LDO2. ON for the whole Feather awake period (audio included, even when BT is idle). Off in deep sleep (GPIO39 held low) and during a nodeflash power-cycle (that cycle is the Node reset). Planned: boost SHDN also tied to 3V3_2 with a 4.7 k pulldown |
 | Node EN (reset) | | unused (**255**, was 16) | `BT_COMPANION_NODE_EN_PIN` | EN is not connected. GPIO16 (vertical STEMMA) is free |
-| Node IO0 (boot) | | **7** | `BT_COMPANION_NODE_BOOT_PIN` | open-drain, low only to enter the ROM loader, then cycle LDO2. Released / high-Z at boot so the Node's IO0 pull-up starts the app. On the long header (was GPIO15; Cain: cannot use 15) |
+| Node IO0 (boot) | | **7** | `BT_COMPANION_NODE_BOOT_PIN` | open-drain. **Two uses:** (1) *Node wake* — low for `APRIL_NODE_WAKE_PULSE_MS` (**5 ms**, tune 2–10) then released, wakes the Node from deep sleep (EXT0, active low); (2) *nodeflash* — held low across an LDO2 cycle to enter the ROM loader. Released / high-Z at boot so the Node's IO0 pull-up starts the app. On the long header (was GPIO15; Cain: cannot use 15) |
 | 5 V boost enable | | unused (**255**) | `BOOST_EN_PIN` | The panel needs 5 V, so the boost stays on and is not GPIO-driven. Override with `-DBOOST_EN_PIN=<gpio>` only if a shutdown pin is wired later |
 | Amp / DAC enable, HAT pin 22 (BCM25) | 22 (25) | **3** | `AMP_EN_PIN` (`AMP_EN_ON HIGH`) | Pimoroni: BCM25 "must be driven high to enable the DAC." Amp on after I2S clocks are running (`AMP_EN_AFTER_I2S_MS` 50), off before I2S stop and before deep sleep. Early constructor drives GPIO3 LOW. A 1k pulldown to GND is fine (MAX98357A already has an internal pulldown). IO3 is a header strapping pin (JTAG-source only if that eFuse is set; UM default is not). **GPIO13 is not on the header** (onboard LED only). `-DAMP_EN_ON=LOW` if inverted |
 | Antenna RF switch | | **41** (onboard) | `RF_SWITCH` / `APRIL_USE_EXTERNAL_ANTENNA 1` | Infineon BGS12WN6: HIGH = u.FL, LOW = chip antenna. Driven HIGH as early as the static constructor, before WiFi init. Set `APRIL_USE_EXTERNAL_ANTENNA` to 0 for the onboard chip antenna |
@@ -247,21 +247,34 @@ quarter-turn (1 and 3) gravity mapping is unverified on this board.
 |--------|-----------|----------------------------------------|
 | UART1 S3 TX -> Node RX2 | 43 | 16 |
 | UART1 S3 RX <- Node TX2 | 44 | 17 |
-| Wake S3 -> Node (EXT0, active high) | unused (255) | 33 (unused) |
+| Wake S3 -> Node (EXT0, active **low**) | 7 (shared with Node IO0, 5 ms open-drain pulse) | IO0 (RTC_GPIO11) |
 | Node 3V3 | 3V3_2 (LDO2) | 3V3 (power-cycle = reset) |
 | Reset (open-drain EN) | unused (EN not connected) | EN (not wired) |
-| Boot select (open-drain) | 7 | IO0 |
+| Boot select (open-drain) | 7 (also the wake pulse) | IO0 |
 | I2S BCK | 17 (shared with DAC) | 26 |
 | I2S LRCK | 18 (shared) | 25 |
 | I2S data | 14 (shared) | 22 |
 | GND | GND | GND |
 
-Node GPIO numbers are unchanged (TX 17, RX 16, WAKE 33 still defined but unused). The Feather does
-not drive a wake pin and does not wire EN. The Node stays awake while 3V3_2 is on (`AUTO_SLEEP_IDLE_MS 0`
-on the companion branch) — which is now the whole Feather awake period — and is powered off when the
-Feather deep-sleeps (LDO2 off, GPIO39 held low). A nodeflash LDO2 cycle is the Node reset / download-mode
-entry. Node sleep/wake over GPIO7 is not enabled yet. The Node firmware change is comment + auto-sleep
-disabled on `cursor/april-feather-uart-43-44`.
+Node sleep/wake (Node branch `cursor/april-node-sleep-wake`, April NodeMCU-32S build only):
+
+- The Node deep-sleeps after `AUTO_SLEEP_IDLE_MS` (30 s) with BT stopped and no UART traffic, and on the
+  `SLEEP` command (reply `OK sleep`). Wake source is EXT0 on GPIO0 (RTC_GPIO11), level LOW, RTC pull-up on
+  (plus the board's external ~10 k boot pull-up). If GPIO0 is already low it refuses to sleep.
+- After every boot/wake the Node sends `READY wake=<ext0|boot>`; the Feather treats it as a PONG.
+- Before any BT use (BT TX enable, entering BT RX) the Feather runs `aprilNodeEnsureAwake()`: `PING`
+  (`APRIL_NODE_PING_MS`); if no reply, **GPIO7 low for `APRIL_NODE_WAKE_PULSE_MS` (5 ms) then high-Z**
+  (interrupts masked for the pulse), wait up to `APRIL_NODE_WAKE_WAIT_MS` for `READY`/`PONG` (PINGing
+  after 600 ms), and retry the pulse **once**. It never uses the 600 ms pulse and never cycles LDO2 to wake.
+- Leaving BT TX/RX sends `SLEEP`. A TX→RX switch keeps the Node up. After `SLEEP` the Feather waits
+  `APRIL_NODE_SLEEP_SETTLE_MS` before re-waking so a dying Node can't answer the PING.
+- **Strap risk:** GPIO0 is a boot strap. The wake reset samples it a few ms after the wake; if the pulse is
+  still low then, the Node enters download mode (it will not answer; the retry pulse is delayed ~2 s,
+  and a reset by the long timeout recovers it). Keep the pulse short; verify on the bench with 2 / 5 / 10 ms.
+- The Feather's RX (GPIO44) may float while the Node sleeps (classic ESP32 cannot hold a non-RTC UART TX
+  pad in deep sleep); the line is idle-high through the Node pad's last state in practice but is
+  unverified. The UART is only read while BT is in use.
+- nodeflash is unchanged (GPIO7 held low + LDO2 cycle).
 
 Receive name: "April's Speaker". Only one side drives the shared I2S lines; the Node sets them to
 high-impedance inputs first thing in `setup()` and whenever it is not the active source.

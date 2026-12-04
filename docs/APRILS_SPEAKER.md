@@ -168,8 +168,11 @@ Idle auto sleep stays off.
 Station logo: fixed 64x64 slot at the left (x 8, y 90; 80x80 logos are scaled down, any vuLayout; the
 weather icon still takes the slot when weather is on). Clock: `dsfont35` (digit height 35), right-aligned
 with a 10 px margin, baseline y 134 (digits y 99-134). The date is a static, right-aligned DejaVuSans8
-line in a fixed 160 px window at x 76, y 136 (does not scroll — a 160 px DejaVuSans11 string in a 160 px
-box used to smear). VU meters start at y 170 (20 px boombox bars).
+line in a fixed 160 px window at x 76, y 136 (does not scroll). Starting playback used to `moveTo` the
+date with x=-6 because `getdateMove()` treated a "don't move" clock config as a 10 px left shift;
+it now stays put, same as the clock, so the row is not smeared while audio is playing. VU meters
+start at y 170 (20 px boombox bars). Timezone is the same POSIX Melbourne DST rule as the ProS3
+radio (`TIMEZONE_POSIX`, `AEST-10AEDT,M10.1.0,M4.1.0/3`); stored `tzHour`/`tzMin` stay 10:00.
 
 Footer (y 201-226, volbar top 220): LAN icon + IP, Bluetooth status at x 116, charging bolt + battery
 icon + percent (x 138 / 149 / 173, 2 px gaps, bolt space reserved), Wi-Fi at x 208. No speaker icon or
@@ -186,8 +189,10 @@ volume percent in the row — volume is the bar underneath. Constants are `APRIL
 | X | Play / stop (BT receive: mute) | Output speaker <-> BT send (ignored until the companion is wired) | Player <-> playlist |
 | Y | Next mode (Web -> SD -> Podcast -> Bluetooth -> Web) | Bluetooth receive on/off (falls back to Web until wired) | nothing (`MODE_BUTTON_LONG_PRESS_SLEEP 0`) |
 
-**Deep sleep / wake.** Hold A (the top-left button of the *displayed* screen; the role rotates with
-the panel) for about 2 s on the player screen (`APRIL_A_HOLD_SLEEP`, `APRIL_SLEEP_HOLD_MS`). It shows
+**Deep sleep / wake.** Hold physical HAT A (GPIO 5) for about 2 s on the player screen
+(`APRIL_A_HOLD_SLEEP`, `APRIL_SLEEP_HOLD_MS`). The rest pose is rotated 180°
+(`ORIENT_QUARTER_OFFSET 2`), so that button's *role* is MODE; sleep is bound to the physical
+button (and still also to role-A, the top-left of the displayed screen). It shows
 SLEEPING, waits for every button to be released (so letting go of A does not wake it), turns the
 backlight, amp and the Node (LDO2) off, then deep-sleeps. All four buttons wake it: A/B/X/Y are GPIO
 5/6/12/11, all RTC GPIOs on the ESP32-S3 (0-21), armed as ext1 any-low (`WAKE_PIN1..4`) with the internal

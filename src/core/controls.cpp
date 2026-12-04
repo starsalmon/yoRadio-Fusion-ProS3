@@ -29,6 +29,7 @@ int lpId = -1;
 // (or screensaver) screens, so hold-to-repeat still works for volume / list scrolling elsewhere.
 static bool     s_aSleepArmed = false;
 static uint32_t s_aHoldStartMs = 0;
+static int      s_evtPhys = -1;  // physical button index for the event being handled
 // After an ext1 button wake, ignore the press that woke the chip (otherwise A = volume step,
 // Y = mode, etc. on release).
 static uint32_t s_wakeSwallowUntil = 0;
@@ -84,7 +85,7 @@ constexpr uint8_t nrOfButtons = sizeof(button) / sizeof(button[0]);
 static TaskHandle_t s_controlsTaskHandle = nullptr;
 
 enum : uint8_t { CE_CLICK=1, CE_DBL=2, CE_LP_START=3, CE_LP_STOP=4, CE_LP_DURING=5, CE_MULTI=6 };
-struct controls_evt_t { uint8_t type; int8_t id; };
+struct controls_evt_t { uint8_t type; int8_t id; int8_t phys; };
 static QueueHandle_t s_controlsEvtQ = nullptr;
 // Set when a MODE button event is queued. Lets long blocking work in loop() (podcast
 // indexing wait) notice a MODE press without touching/reordering the event queue.
@@ -96,7 +97,7 @@ bool controls_takeModePress(){
   return v;
 }
 
-static inline void controlsEvtSend(uint8_t type, int id){
+static inline void controlsEvtSend(uint8_t type, int id, int phys = -1){
 #if defined(APRIL_A_HOLD_SLEEP) && APRIL_A_HOLD_SLEEP
   if (s_wakeSwallowUntil && (int32_t)(millis() - s_wakeSwallowUntil) < 0 &&
       type != CE_LP_STOP && type != CE_LP_DURING) return;
@@ -104,6 +105,9 @@ static inline void controlsEvtSend(uint8_t type, int id){
   // If the controls task/queue isn't enabled, fall back to original behavior:
   // execute handlers immediately in the current context (Arduino loop).
   if (!s_controlsEvtQ) {
+#if defined(APRIL_A_HOLD_SLEEP) && APRIL_A_HOLD_SLEEP
+    s_evtPhys = phys;
+#endif
     switch (type) {
       case CE_CLICK:     onBtnClick(id); break;
       case CE_DBL:       onBtnDoubleClick(id); break;
@@ -118,6 +122,7 @@ static inline void controlsEvtSend(uint8_t type, int id){
   controls_evt_t e;
   e.type = type;
   e.id = (int8_t)id;
+  e.phys = (int8_t)phys;
   // New presses only (click, double, hold start); not the repeating DURING events of a
   // hold that may have started the mode switch itself.
   if (id == EVT_BTNMODE && (type == CE_CLICK || type == CE_DBL || type == CE_MULTI || type == CE_LP_START)) s_modePressPending = true;
@@ -182,8 +187,16 @@ void processControlsEvents(){
       case CE_CLICK:    onBtnClick((int)e.id); break;
       case CE_DBL:      onBtnDoubleClick((int)e.id); break;
       case CE_MULTI:    onBtnMultiClick((int)e.id); break;
-      case CE_LP_START: onBtnLongPressStart((int)e.id); break;
-      case CE_LP_STOP:  onBtnLongPressStop((int)e.id); break;
+      case CE_LP_START:
+#if defined(APRIL_A_HOLD_SLEEP) && APRIL_A_HOLD_SLEEP
+        s_evtPhys = (int)e.phys;
+#endif
+        onBtnLongPressStart((int)e.id); break;
+      case CE_LP_STOP:
+#if defined(APRIL_A_HOLD_SLEEP) && APRIL_A_HOLD_SLEEP
+        s_evtPhys = (int)e.phys;
+#endif
+        onBtnLongPressStop((int)e.id); break;
       case CE_LP_DURING:onBtnDuringLongPress((int)e.id); break;
       default: break;
     }
@@ -291,10 +304,12 @@ void initControls() {
       controlsEvtSend(CE_DBL, orient_remapButton((int)p));
     }, (void*)i);
     button[i].attachLongPressStart([](void* p) {
-      controlsEvtSend(CE_LP_START, orient_remapButton((int)p));
+      const int phys = (int)p;
+      controlsEvtSend(CE_LP_START, orient_remapButton(phys), phys);
     }, (void*)i);
     button[i].attachLongPressStop([](void* p) {
-      controlsEvtSend(CE_LP_STOP, orient_remapButton((int)p));
+      const int phys = (int)p;
+      controlsEvtSend(CE_LP_STOP, orient_remapButton(phys), phys);
     }, (void*)i);
     button[i].setClickTicks(BTN_CLICK_TICKS);
     button[i].setPressTicks(BTN_PRESS_TICKS);
@@ -685,17 +700,27 @@ void irLoop() {
 #endif // if IR_PIN!=255
 
 void onBtnLongPressStart(int id) {
+#if defined(APRIL_A_HOLD_SLEEP) && APRIL_A_HOLD_SLEEP
+  // Physical HAT A (button[] index 0) is always the sleep button. At the rest pose
+  // ORIENT_QUARTER_OFFSET is 2, so physical A is remapped to MODE and the hold used
+  // to do nothing (MODE long-press sleep is disabled on April). Role-A (top-left of
+  // the displayed screen) still arms sleep too.
+  const bool physA = (s_evtPhys == 0);
+  const bool roleA = (id == EVT_BTNLEFT);
+  if (physA || roleA) {
+    s_aSleepArmed = (display.mode() == PLAYER || display.mode() == SCREENSAVER || display.mode() == SCREENBLANK);
+    s_aHoldStartMs = millis();
+    if (s_aSleepArmed) {
+      lpId = EVT_BTNLEFT;
+      return;
+    }
+  }
+#endif
   switch ((controlEvt_e)id) {
     case EVT_BTNLEFT:
     case EVT_BTNRIGHT:
     case EVT_BTNUP:
     case EVT_BTNDOWN: {
-#if defined(APRIL_A_HOLD_SLEEP) && APRIL_A_HOLD_SLEEP
-        if (id == EVT_BTNLEFT) {
-          s_aSleepArmed = (display.mode() == PLAYER || display.mode() == SCREENSAVER || display.mode() == SCREENBLANK);
-          s_aHoldStartMs = millis();
-        }
-#endif
         lpId = id;
         break;
       }
@@ -729,14 +754,18 @@ void onBtnLongPressStart(int id) {
 }
 
 void onBtnLongPressStop(int id) {
+#if defined(APRIL_A_HOLD_SLEEP) && APRIL_A_HOLD_SLEEP
+  if (s_aSleepArmed || s_evtPhys == 0 || id == EVT_BTNLEFT) {
+    s_aSleepArmed = false;
+    lpId = -1;
+    if (s_evtPhys == 0 || id == EVT_BTNLEFT) return;
+  }
+#endif
   switch ((controlEvt_e)id) {
     case EVT_BTNLEFT:
     case EVT_BTNRIGHT:
     case EVT_BTNUP:
     case EVT_BTNDOWN: {
-#if defined(APRIL_A_HOLD_SLEEP) && APRIL_A_HOLD_SLEEP
-        if (id == EVT_BTNLEFT) s_aSleepArmed = false;
-#endif
         lpId = -1;
         break;
       }

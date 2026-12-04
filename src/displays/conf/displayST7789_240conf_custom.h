@@ -198,9 +198,15 @@ inline MoveConfig getclockMove() {
 }
 
 inline MoveConfig getdateMove() {
+  /* getclockMove() is {0, APRIL_CLOCK_BASE, -1}: width -1 means the clock does not
+   * relocate when the VU meter appears. The delta below used cm.x=0 against the
+   * clock's 10 px right-margin, which produced x=-6 (65530 as uint16_t). On play,
+   * _layoutChange() then moveTo'd the date off its slot and smeared the row;
+   * moveBack() on stop made it readable again. Keep the date put, same as the clock. */
+  const auto cm = getclockMove();
+  if (cm.width < 0) return { 0, 0, -1 };
   const ScrollConfig& dc = getDateConf();
   const auto cc = getclockConf();
-  const auto cm = getclockMove();
   MoveConfig m;
   m.x = (uint16_t)((int16_t)dc.widget.left + (int16_t)cm.x - (int16_t)cc.left);
   m.y = (uint16_t)((int16_t)dc.widget.top  + (int16_t)cm.y - (int16_t)cc.top);

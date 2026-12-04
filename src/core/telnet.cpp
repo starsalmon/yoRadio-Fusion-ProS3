@@ -172,8 +172,12 @@ void Telnet::on_connect(const char* str, uint8_t clientId) {
 
 void Telnet::info() {
   telnet.printf("##CLI.INFO#\n");
-  strftime(config.tmpBuf, sizeof(config.tmpBuf), "%Y-%m-%dT%H:%M:%S+03:00", &network.timeinfo);
-  telnet.printf("##SYS.DATE#: %s\n", config.tmpBuf); //TODO timezone offset
+  strftime(config.tmpBuf, sizeof(config.tmpBuf), "%Y-%m-%dT%H:%M:%S", &network.timeinfo);
+  if (config.store.tzHour < 0) {
+    telnet.printf("##SYS.DATE#: %s%03d:%02d\n", config.tmpBuf, config.store.tzHour, config.store.tzMin);
+  } else {
+    telnet.printf("##SYS.DATE#: %s+%02d:%02d\n", config.tmpBuf, config.store.tzHour, config.store.tzMin);
+  }
   telnet.printf("##CLI.NAMESET#: %d %s\n", config.lastStation(), config.station.name);
   if (player.status() == PLAYING) {
     telnet.printf("##CLI.META#: %s\n",  config.station.title);

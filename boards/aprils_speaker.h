@@ -252,11 +252,16 @@
 #define WAKE_PIN2 BTN_CENTER    /* X */
 #define WAKE_PIN3 BTN_RIGHT     /* B */
 #define WAKE_PIN4 BTN_MODE      /* Y */
-#define APRIL_A_HOLD_SLEEP 1    /* hold role-A on the player screen => deep sleep (no volume repeat on that hold) */
+#define APRIL_A_HOLD_SLEEP 1    /* hold physical HAT A (or role-A) on the player screen => deep sleep */
 #define APRIL_SLEEP_HOLD_MS 2000 /* total hold time (button long-press fires at BTN_PRESS_TICKS, 500 ms) */
 #define MODE_BUTTON_LONG_PRESS_SLEEP 0   /* Y = mode cycle; no accidental deep sleep on bench */
 #define AUTO_DEEPSLEEP_IDLE_MINUTES 0
 #define AUTO_DEEPSLEEP_BATT_PCT 5
+
+/* Timezone with automatic DST (POSIX TZ). Overrides the fixed tzHour/tzMin offset.
+ * Same Melbourne rule as the ProS3 radio. Without this, April used UTC+10 year-round
+ * and ran an hour behind during AEDT. Stored tzHour/tzMin stay 10:00 (standard offset). */
+#define TIMEZONE_POSIX "AEST-10AEDT,M10.1.0,M4.1.0/3"
 
 #define FADE_PERIOD 300
 #define BH1750_ENABLE 0

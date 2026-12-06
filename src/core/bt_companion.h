@@ -14,6 +14,9 @@ void btcompanion_setEnabled(bool enable);
 bool btcompanion_enabled();
 void btcompanion_toggle();
 void btcompanion_forceSleep();
+#if defined(YORADIO_BOARD_APRILS_SPEAKER)
+void btcompanion_parkForAprilSleep();  // high-Z UART/IO0 before LDO2 off
+#endif
 void btcompanion_setSinkName(const char* name);
 const char* btcompanion_sinkName();
 void btcompanion_requestConnect();

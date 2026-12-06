@@ -556,6 +556,8 @@ static bool s_uartUp = false;
 
 static void aprilParkBus() {
 #if BTC_NODE_POWER_GATED
+  // Only when LDO2 is about to go off (Feather deep sleep). While LDO2 is on the Node is
+  // powered: keep UART attached (TX idle-high) so its RX does not float.
   if (s_uartUp) {
     s_btUart.end();
     s_uartUp = false;
@@ -567,12 +569,17 @@ static void aprilParkBus() {
     pinMode(pin, INPUT);
     gpio_set_pull_mode((gpio_num_t)pin, GPIO_FLOATING);
   };
-  hz(BT_COMPANION_UART_TX);   // would idle HIGH and back-power the Node
+  hz(BT_COMPANION_UART_TX);   // would idle HIGH and back-power the Node once 3V3_2 is off
   hz(BT_COMPANION_UART_RX);
   hz(BT_COMPANION_NODE_BOOT_PIN);
   hz(15);
   hz(16);
 #endif
+}
+
+void btcompanion_parkForAprilSleep() {
+  // Called from doSleep/doSleepW immediately before ldo2_holdOffForSleep().
+  aprilParkBus();
 }
 
 static void aprilUartAttach() {
@@ -696,8 +703,20 @@ void btcompanion_init() {
     digitalWrite(BT_COMPANION_WAKE_PIN, LOW);
   }
 #if BTC_NODE_POWER_GATED
-  // LDO2 is already on; attach UART when BT is used. Node stays running.
+  // LDO2 stays on for the whole Feather awake period, so the Node is powered and listening
+  // on GPIO16. Attach UART1 now (TX idle-high). Leaving GPIO43 high-Z was right when LDO2
+  // was only on for BT (avoid back-powering an unpowered Node); with LDO2 always on, a
+  // floating RX next to display SPI / I2S looks like UART traffic and resets the Node's
+  // 30 s idle timer, so it never sleeps. Do not PING/STATUS here — only idle the line.
+  aprilUartAttach();
   s_lastPongMs = millis();
+  {
+    const int boot = BT_COMPANION_NODE_BOOT_PIN;
+    pinMode(boot, INPUT);
+    gpio_set_pull_mode((gpio_num_t)boot, GPIO_FLOATING);
+    Serial.printf("[BTC] UART up (TX idle-high); Node IO0 GPIO%d=%d (expect 1)\n",
+                  boot, digitalRead(boot));
+  }
 #else
   s_btUart.begin(BT_COMPANION_UART_BAUD, SERIAL_8N1, BT_COMPANION_UART_RX, BT_COMPANION_UART_TX);
   s_uartUp = true;
@@ -1162,6 +1181,7 @@ void btcompanion_setEnabled(bool) {}
 bool btcompanion_enabled() { return false; }
 void btcompanion_toggle() {}
 void btcompanion_forceSleep() {}
+void btcompanion_parkForAprilSleep() {}
 void btcompanion_setSinkName(const char*) {}
 const char* btcompanion_sinkName() { return ""; }
 void btcompanion_requestConnect() {}

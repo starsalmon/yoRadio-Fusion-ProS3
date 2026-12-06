@@ -262,6 +262,11 @@ Node sleep/wake (Node branch `cursor/april-node-sleep-wake`, April NodeMCU-32S b
   `SLEEP` command (reply `OK sleep`). Wake source is EXT0 on GPIO0 (RTC_GPIO11), level LOW, RTC pull-up on
   (plus the board's external ~10 k boot pull-up). If GPIO0 is already low it refuses to sleep.
 - After every boot/wake the Node sends `READY wake=<ext0|boot>`; the Feather treats it as a PONG.
+- While LDO2 is on the Feather keeps UART1 attached (GPIO43 idle-high) so the Node's RX is not
+  floating. A high-Z TX was correct only when LDO2 was off (no back-power). Coupled noise on a
+  floating RX was resetting the Node's idle timer so it never slept in the speaker. UART is
+  parked high-Z again in `doSleep` immediately before LDO2 goes off. The boot path's
+  `btcompanion_forceSleep()` can then actually deliver `SLEEP` (it was a no-op while UART was down).
 - Before any BT use (BT TX enable, entering BT RX) the Feather runs `aprilNodeEnsureAwake()`: `PING`
   (`APRIL_NODE_PING_MS`); if no reply, **GPIO7 low for `APRIL_NODE_WAKE_PULSE_MS` (5 ms) then high-Z**
   (interrupts masked for the pulse), wait up to `APRIL_NODE_WAKE_WAIT_MS` for `READY`/`PONG` (PINGing

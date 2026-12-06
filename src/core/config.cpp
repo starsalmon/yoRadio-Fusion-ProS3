@@ -2542,6 +2542,7 @@ void Config::doSleep() {
     esp_sleep_enable_timer_wakeup(config.sleepfor * 60ULL * 1000000ULL);
     player_boostHardOff(true);   // amp off and latched low through deep sleep (no wake pop)
 #ifdef YORADIO_BOARD_APRILS_SPEAKER
+    btcompanion_parkForAprilSleep();  // UART TX high-Z before 3V3_2 drops (no back-power)
     ldo2_holdOffForSleep();
     // Buttons have no external pull-ups: keep the RTC peripheral domain (RTC pull-ups) powered.
     esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);
@@ -2625,6 +2626,7 @@ void Config::doSleepW() {
 
     player_boostHardOff(true);   // amp off and latched low through deep sleep (no wake pop)
 #ifdef YORADIO_BOARD_APRILS_SPEAKER
+    btcompanion_parkForAprilSleep();  // UART TX high-Z before 3V3_2 drops (no back-power)
     ldo2_holdOffForSleep();
     // Buttons have no external pull-ups: keep the RTC peripheral domain (RTC pull-ups) powered.
     esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);

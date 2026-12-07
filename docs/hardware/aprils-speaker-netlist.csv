@@ -1,44 +1,42 @@
 id,net,from,to,domain,in_sleep,category,notes
-1,VBAT,U1 BAT (LiPo),U3 VIN,VBAT 3.0-4.2 V,live,power,Boost input. Pololu has no reverse-polarity protection. Source pad (BAT) carried over from rev 3: confirm.
+1,VBAT,U1 BAT (LiPo),U3 VIN,VBAT 3.0-4.2 V,live,power,"Boost input. Confirmed (Cain, 7 Dec): VIN is the Feather BAT pad, not USB 5 V. Pololu has no reverse-polarity protection."
 2,V5,U3 VOUT,A1 pin 2 (5V),5 V,OFF (SHDN low),power,Amp rail. Up only while 3V3_2 is on. AMP_EN waits AMP_EN_AFTER_BOOST_MS (50 ms) after LDO2 rises.
 3,V5,U3 VOUT,A1 pin 4 (5V),5 V,OFF (SHDN low),power,Second 5 V pin of the HAT.
-4,3V3_2,U1 LDO2 3V3 (header pad 13),U3 SHDN,3V3_2,OFF,power,Direct connection. 3V3_2 high (> 1.2 V) = boost on. Works; verified by Cain 7 Dec.
-5,SHDN_PD,U3 SHDN,R1 (4.7 k) to GND,3V3_2,low,power,Keeps SHDN < 0.4 V when LDO2 is off (internal 100 k pull-up to VIN gives about 0.19 V at 4.2 V). Costs 0.7 mA while awake.
-6,3V3_2,U1 LDO2 3V3,A1 pin 1 (3V3),3V3_2,OFF,power,"HAT logic. Both 3V3 pins (1 and 17) on 3V3_2 (confirmed, Cain 7 Dec)."
-7,3V3_2,U1 LDO2 3V3,A1 pin 17 (3V3),3V3_2,OFF,power,"Feeds the ST7789 logic (confirmed on 3V3_2, Cain 7 Dec). Backlight blank = pin 17 not tied."
-8,3V3_2,U1 LDO2 3V3,M1 VCC,3V3_2,OFF,power,IMU. No draw in sleep. The breakout's own I2C pull-ups sit on this VCC (3V3_2).
-9,3V3_2,U1 LDO2 3V3,M2 VCC (pin 1),3V3_2,OFF,power,SD card. No draw in sleep.
-10,3V3_2,U1 LDO2 3V3,U2 3V3 (pin 1),3V3_2,OFF,power,"Confirmed (Cain, 7 Dec): Node 3V3 pin from 3V3_2, not 5 V. More efficient than boost then the Node's AMS1117, and fewer parts. Still check the NCP167 current rating against the total 3V3_2 load. Power-cycling LDO2 is the only Node reset."
-11,3V3_1,U1 3V3 (LDO1),(no connection),3V3_1,live,power,"Nothing external uses 3V3_1 (Cain, 7 Dec). It only runs the Feather itself."
-12,GND,U1 GND,"A1 pins 6, 9, 14, 20, 25, 30, 34, 39",GND,-,gnd,One common ground.
-13,GND,U1 GND,"U2 GND (pins 14, 32, 38), M1 GND, M2 GND (pin 6), U3 GND, R1",GND,-,gnd,
-14,SPI_SCK,U1 IO36 (SCK),A1 pin 23 (BCM11) + M2 CLK (4),3V3 logic,hi-Z,spi,"TFT 20 MHz (40 MHz while a screensaver runs), SD 10 MHz. Shared bus, SD_SHARE_TFT_SPI 1. 100 R series on SD lines recommended."
-15,SPI_MOSI,U1 IO35 (MOSI),A1 pin 19 (BCM10) + M2 MOSI (3),3V3 logic,hi-Z,spi,Shared.
-16,SPI_MISO,M2 MISO (5),U1 IO37 (MISO),3V3 logic,hi-Z,spi,The HAT does not use MISO.
-17,TFT_CS,U1 IO38,"A1 pin 26 (BCM7, CE1)",3V3 logic,hi-Z,spi,"TFT_CS. Driven HIGH at boot, no external pull-up in firmware."
-18,TFT_DC,U1 IO33,A1 pin 21 (BCM9),3V3 logic,hi-Z,spi,TFT_DC. TFT_RST -1: the HAT has no reset line.
-19,BL_PWM,U1 IO10,A1 pin 33 (BCM13),3V3 logic,hi-Z,spi,"BRIGHTNESS_PIN, LEDC PWM. Set to 0 before sleep."
-20,SD_CS,U1 IO1,M2 CS (2),3V3 logic,hi-Z,spi,"SDC_CS. Driven HIGH at boot (SD park). Any pull-up must go to 3V3_2, not an always-on rail."
-21,I2S_BCLK,U1 IO17,A1 pin 12 (BCM18) + U2 IO26 (pin 10),3V3 logic,hi-Z,i2s,"Shared with the Node: only one side drives, the other is high-Z. 100 R series already on the board."
-22,I2S_LRC,U1 IO18,A1 pin 35 (BCM19) + U2 IO25 (pin 9),3V3 logic,hi-Z,i2s,LRCK / WS.
-23,I2S_DATA,U1 IO14,A1 pin 40 (BCM21) + U2 IO22 (pin 36),3V3 logic,hi-Z,i2s,"No MCLK (MAX98357A). Node: data in for BT send, data out while it is I2S master (BT receive)."
-24,AMP_EN,U1 IO3,A1 pin 22 (BCM25),3V3 logic,held LOW,i2s,"Active high 3.3 V logic, NOT a power pin. Amp on after I2S runs, off before I2S stops and before sleep. IO3 is a JTAG-source strap (eFuse not set). 1 k pulldown OK."
-25,BTN_A,A1 pin 29 (BCM5),U1 IO5,3V3 logic,"RTC pull-up, wakes",btn,BTN_LEFT. Active low. Hold ~2 s on the player screen = deep sleep. ext1 any-low wake.
-26,BTN_B,A1 pin 31 (BCM6),U1 IO6,3V3 logic,"RTC pull-up, wakes",btn,BTN_RIGHT.
-27,BTN_X,A1 pin 36 (BCM16),U1 IO12,3V3 logic,"RTC pull-up, wakes",btn,BTN_CENTER.
-28,BTN_Y,A1 pin 18 (BCM24),U1 IO11,3V3 logic,"RTC pull-up, wakes",btn,BTN_MODE. Older HATs use pin 38 (BCM20).
-29,I2C_SDA,U1 IO8,M1 SDA (+ on-board MAX17048),3V3 logic,hi-Z,ctrl,"Wire, 400 kHz. No I2C pull-ups on any rail (Cain, 7 Dec); the IMU breakout has its own on VCC (3V3_2). Shared with the on-board MAX17048."
-30,I2C_SCL,U1 IO9,M1 SCL (+ on-board MAX17048),3V3 logic,hi-Z,ctrl,Same bus as the fuel gauge (0x36); IMU 0x68. Pull-ups are only those on the IMU board (to 3V3_2).
-31,BT_UART_TX,U1 IO43 (UART1 TX),"U2 IO16 (RX, pin 27)",3V3 logic,hi-Z (parked),bt,115200 8N1. Idles HIGH while LDO2 is on (7035b40); parked hi-Z just before LDO2 goes off. The S3 ROM prints a junk burst here at every reset.
-32,BT_UART_RX,"U2 IO17 (TX, pin 28)",U1 IO44 (UART1 RX),3V3 logic,n/a,bt,"Node replies: PONG, READY wake=<ext0|boot>, OK sleep, STATUS ..."
-33,NODE_IO0,U1 IO7 (open-drain),"U2 IO0 (pin 25, RTC_GPIO11)",3V3 logic,hi-Z,bt,"Wake: low for 5 ms then release (APRIL_NODE_WAKE_PULSE_MS), Node ext0 active low. Verified 7 Dec (READY wake=ext0). Never hold low across a Node reset: that is download mode. Node needs a ~10 k pull-up to 3V3_2 on IO0."
-34,NODE_TXD0,"U2 IO1 (TX0, pin 35)",J2 pin 2 (optional),3V3_2,-,caution,"OPTIONAL header, not required (Node USB is not accessible in the enclosure; the Node is removed and flashed over its own USB). ROM loader is UART0 only; the Feather link (UART2 pins 16/17) cannot flash. No EN pin on J2."
-35,NODE_RXD0,"U2 IO3 (RX0, pin 34)",J2 pin 3 (optional),3V3_2,-,caution,OPTIONAL. No EN on J2.
-36,NODE_IO0,U2 IO0 (pin 25),J2 pin 4 (optional),3V3_2,-,caution,OPTIONAL. Shares the net with U1 IO7. Programmer pulls it low through an open-drain stage only.
-37,GND,U2 GND,J2 pin 1 (optional),GND,-,caution,OPTIONAL. J2 carries no 3V3 (Node is already powered from 3V3_2) and no EN.
-38,(on-board),U1 IO2,MAX17048 ALRT,-,-,onboard,"BATTERY_INT, input pull-up. Not a header pin, not an ADC."
-39,(on-board),U1 IO34,VBUS sense,-,-,onboard,"CHARGE_SENSE_PIN, USB present."
-40,(on-board),U1 IO39,LDO2 enable (NCP167BMX330TBG),-,held LOW,onboard,Pad-held low through deep sleep (gpio_hold).
-41,(on-board),U1 IO40,RGB NeoPixel data,3V3_2,dark,onboard,The NeoPixel is powered from LDO2: dark in sleep.
-42,(on-board),U1 IO41,BGS12WN6 RF switch,-,-,onboard,"HIGH = u.FL, LOW = chip antenna. APRIL_USE_EXTERNAL_ANTENNA 1."
-43,(on-board),U1 IO13 / IO4,blue LED / ambient light sensor,-,-,onboard,Unused by firmware (BH1750_ENABLE 0).
+4,V5,U3 VOUT,MAX17048 VIN (the gauge Cain is using),5 V,OFF (SHDN low),power,"Confirmed (Cain, 7 Dec): the MAX17048 is powered from the 5 V rail. The IC normally runs from the cell it measures, so 5 V is likely the breakout's VIN / I2C-side supply. If that breakout has I2C pull-ups to VIN, SDA/SCL (IO8/IO9) would be pulled to 5 V, above the ESP32-S3 rating: check the breakout schematic. In sleep, 5 V is off, so the gauge's I2C side is unpowered."
+5,3V3_2,U1 LDO2 3V3 (header pad 13),U3 SHDN,3V3_2,OFF,power,Direct connection. 3V3_2 high (> 1.2 V) = boost on. Works; verified by Cain 7 Dec.
+6,SHDN_PD,U3 SHDN,R1 (4.7 k) to GND,3V3_2,low,power,Keeps SHDN < 0.4 V when LDO2 is off (internal 100 k pull-up to VIN gives about 0.19 V at 4.2 V). Costs 0.7 mA while awake.
+7,3V3_2,U1 LDO2 3V3,A1 pin 1 (3V3),3V3_2,OFF,power,"HAT logic. Both 3V3 pins (1 and 17) on 3V3_2 (confirmed, Cain 7 Dec)."
+8,3V3_2,U1 LDO2 3V3,A1 pin 17 (3V3),3V3_2,OFF,power,"Feeds the ST7789 logic (confirmed on 3V3_2, Cain 7 Dec). Backlight blank = pin 17 not tied."
+9,3V3_2,U1 LDO2 3V3,M1 VCC,3V3_2,OFF,power,IMU. No draw in sleep. The breakout's own I2C pull-ups sit on this VCC (3V3_2).
+10,3V3_2,U1 LDO2 3V3,M2 VCC (pin 1),3V3_2,OFF,power,SD card. No draw in sleep.
+11,3V3_2,U1 LDO2 3V3,U2 3V3 (pin 1),3V3_2,OFF,power,"Confirmed (Cain, 7 Dec): Node 3V3 pin from 3V3_2, not 5 V. More efficient than boost then the Node's AMS1117, and fewer parts. Still check the NCP167 current rating against the total 3V3_2 load. Power-cycling LDO2 is the only Node reset."
+12,3V3_1,U1 3V3 (LDO1),(no connection),3V3_1,live,power,"Nothing external uses 3V3_1 (Cain, 7 Dec). It only runs the Feather itself."
+13,GND,U1 GND,"A1 pins 6, 9, 14, 20, 25, 30, 34, 39",GND,-,gnd,One common ground.
+14,GND,U1 GND,"U2 GND (pins 14, 32, 38), M1 GND, M2 GND (pin 6), U3 GND, R1",GND,-,gnd,
+15,SPI_SCK,U1 IO36 (SCK),A1 pin 23 (BCM11) + M2 CLK (4),3V3 logic,hi-Z,spi,"TFT 20 MHz (40 MHz while a screensaver runs), SD 10 MHz. Shared bus, SD_SHARE_TFT_SPI 1. 100 R series on SD lines recommended."
+16,SPI_MOSI,U1 IO35 (MOSI),A1 pin 19 (BCM10) + M2 MOSI (3),3V3 logic,hi-Z,spi,Shared.
+17,SPI_MISO,M2 MISO (5),U1 IO37 (MISO),3V3 logic,hi-Z,spi,The HAT does not use MISO.
+18,TFT_CS,U1 IO38,"A1 pin 26 (BCM7, CE1)",3V3 logic,hi-Z,spi,"TFT_CS. Driven HIGH at boot, no external pull-up in firmware."
+19,TFT_DC,U1 IO33,A1 pin 21 (BCM9),3V3 logic,hi-Z,spi,TFT_DC. TFT_RST -1: the HAT has no reset line.
+20,BL_PWM,U1 IO10,A1 pin 33 (BCM13),3V3 logic,hi-Z,spi,"BRIGHTNESS_PIN, LEDC PWM. Set to 0 before sleep."
+21,SD_CS,U1 IO1,M2 CS (2),3V3 logic,hi-Z,spi,"SDC_CS. Driven HIGH at boot (SD park). CE09444 confirmed: own CS pin, no pull-up on the module. PCB: add R2 10 k to 3V3_2 so CS cannot float if the Feather pad is hi-Z."
+22,SD_CS_PU,M2 CS (2) / SD_CS,R2 (10 k) to 3V3_2,3V3_2,OFF with 3V3_2,caution,"PCB recommendation, not in the current build. Do not pull CS up to 3V3_1 or 5 V."
+23,I2S_BCLK,U1 IO17,A1 pin 12 (BCM18) + U2 IO26 (pin 10),3V3 logic,hi-Z,i2s,"Shared with the Node: only one side drives, the other is high-Z. 100 R series already on the board."
+24,I2S_LRC,U1 IO18,A1 pin 35 (BCM19) + U2 IO25 (pin 9),3V3 logic,hi-Z,i2s,LRCK / WS.
+25,I2S_DATA,U1 IO14,A1 pin 40 (BCM21) + U2 IO22 (pin 36),3V3 logic,hi-Z,i2s,"No MCLK (MAX98357A). Node: data in for BT send, data out while it is I2S master (BT receive)."
+26,AMP_EN,U1 IO3,A1 pin 22 (BCM25),3V3 logic,held LOW,i2s,"Active high 3.3 V logic, NOT a power pin. Amp on after I2S runs, off before I2S stops and before sleep. IO3 is a JTAG-source strap (eFuse not set). 1 k pulldown OK."
+27,BTN_A,A1 pin 29 (BCM5),U1 IO5,3V3 logic,"RTC pull-up, wakes",btn,BTN_LEFT. Active low. Hold ~2 s on the player screen = deep sleep. ext1 any-low wake.
+28,BTN_B,A1 pin 31 (BCM6),U1 IO6,3V3 logic,"RTC pull-up, wakes",btn,BTN_RIGHT.
+29,BTN_X,A1 pin 36 (BCM16),U1 IO12,3V3 logic,"RTC pull-up, wakes",btn,BTN_CENTER.
+30,BTN_Y,A1 pin 18 (BCM24),U1 IO11,3V3 logic,"RTC pull-up, wakes",btn,BTN_MODE. Older HATs use pin 38 (BCM20).
+31,I2C_SDA,U1 IO8,M1 SDA (+ on-board MAX17048),3V3 logic,hi-Z,ctrl,"Wire, 400 kHz. IMU pull-ups are on its VCC (3V3_2); no extra pull-ups were added on the board. Shared with the MAX17048 (0x36). CAUTION: if the gauge breakout has pull-ups to its 5 V VIN, SDA/SCL would be at 5 V (above the S3 rating) while 5 V is on. Check the breakout schematic."
+32,I2C_SCL,U1 IO9,M1 SCL (+ on-board MAX17048),3V3 logic,hi-Z,ctrl,"Same bus as the fuel gauge (0x36); IMU 0x68. In sleep, 5 V is off so the gauge I2C side is unpowered; firmware must not touch it then (see PCB notes)."
+33,BT_UART_TX,U1 IO43 (UART1 TX),"U2 IO16 (RX, pin 27)",3V3 logic,hi-Z (parked),bt,115200 8N1. Idles HIGH while LDO2 is on (7035b40); parked hi-Z just before LDO2 goes off. The S3 ROM prints a junk burst here at every reset.
+34,BT_UART_RX,"U2 IO17 (TX, pin 28)",U1 IO44 (UART1 RX),3V3 logic,n/a,bt,"Node replies: PONG, READY wake=<ext0|boot>, OK sleep, STATUS ..."
+35,NODE_IO0,U1 IO7 (open-drain),"U2 IO0 (pin 25, RTC_GPIO11)",3V3 logic,hi-Z,bt,"Wake: low for 5 ms then release (APRIL_NODE_WAKE_PULSE_MS), Node ext0 active low. Verified 7 Dec (READY wake=ext0). Never hold low across a Node reset: that is download mode. Node needs a ~10 k pull-up to 3V3_2 on IO0."
+36,(on-board),U1 IO2,MAX17048 ALRT,-,-,onboard,"BATTERY_INT, input pull-up. Not a header pin, not an ADC. The gauge itself is powered from 5 V (off in sleep)."
+37,(on-board),U1 IO34,VBUS sense,-,-,onboard,"CHARGE_SENSE_PIN, USB present."
+38,(on-board),U1 IO39,LDO2 enable (NCP167BMX330TBG),-,held LOW,onboard,Pad-held low through deep sleep (gpio_hold).
+39,(on-board),U1 IO40,RGB NeoPixel data,3V3_2,dark,onboard,The NeoPixel is powered from LDO2: dark in sleep.
+40,(on-board),U1 IO41,BGS12WN6 RF switch,-,-,onboard,"HIGH = u.FL, LOW = chip antenna. APRIL_USE_EXTERNAL_ANTENNA 1."
+41,(on-board),U1 IO13 / IO4,blue LED / ambient light sensor,-,-,onboard,Unused by firmware (BH1750_ENABLE 0).

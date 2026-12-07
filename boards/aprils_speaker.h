@@ -16,7 +16,7 @@
  * (AMP_EN). AMP_EN is GPIO3 (HAT pin 22). LDO2 (GPIO39) is ON whenever the Feather is awake
  * (3V3_2 powers the HAT 3V3, IMU, SD card and Node, and enables the 5 V boost through its SHDN pin).
  * 3V3_1 (LDO1) feeds nothing external.
- * Node EN is not wired; the Node is powered only from 3V3_2, so a nodeflash LDO2 cycle is the reset.
+ * Node EN is not wired; the Node is powered only from 3V3_2. A reset is a 3V3_2 power-cycle. The Node is flashed off-board over its own USB (no Feather bridge, no PCB UART0 header).
  * Node IO0 (boot) is GPIO7 (open-drain, released / high-Z at boot so the Node starts its app).
  * GPIO15 is unused. GPIO41 RF switch is driven HIGH for the u.FL antenna when
  * APRIL_USE_EXTERNAL_ANTENNA is 1. Flash 16 MB QSPI, PSRAM 8 MB QSPI — same as PlatformIO board
@@ -35,8 +35,7 @@
  * microSD card, the Node, the onboard RGB LED, and the Pololu S7V8F5 boost SHDN pin (direct, with a
  * 4.7 k pulldown to GND), so LDO2 off also cuts 5 V. April: ON for the whole awake period (audio
  * included), including when BT is idle. Driven LOW and pad-held in doSleep / doSleepW, so nothing on
- * 3V3_2 draws in deep sleep. The only other off is a nodeflash power-cycle (that bridge cannot reach the
- * Node's ROM loader, see docs/APRILS_SPEAKER.md). AMP_EN waits AMP_EN_AFTER_BOOST_MS after LDO2 rises.
+ * 3V3_2 draws in deep sleep. AMP_EN waits AMP_EN_AFTER_BOOST_MS after LDO2 rises.
  * UART TX and Node IO0 are high-Z while LDO2 is off so they cannot back-power the Node. */
 #define LDO2_ENABLE   39
 /* Infineon BGS12WN6 RF switch (onboard, not a header pin): LOW = chip antenna, HIGH = u.FL.
@@ -163,9 +162,9 @@
  * Node will see a brief burst of 115200 baud junk on every Feather reset (same as the ProS3/HiGrow
  * link); EN/IO0 are not on 43/44, so that burst cannot glitch them. Node EN is not connected. Node IO0
  * is GPIO7 on the long header (open-drain): a 5 ms low pulse wakes the Node from deep sleep, otherwise it
- * is released / high-Z so the Node's IO0 pull-up boots the app. (/set?nodeflash=1, src/core/node_flash.cpp,
- * bridges these UART1 pins, but the Node's ROM loader only listens on UART0 GPIO1/3, so it cannot flash
- * the Node; flash it over its own USB.) GPIO15 is unused. The Node is powered from 3V3_2 (LDO2). */
+ * is released / high-Z so the Node's IO0 pull-up boots the app. There is no Feather flash bridge
+ * (/set?nodeflash=1 is not handled) and no PCB UART0 header; flash the Node off-board over its own USB.
+ * GPIO15 is unused. The Node is powered from 3V3_2 (LDO2). */
 #define BT_COMPANION_ENABLE 1
 #define BT_COMPANION_UART_PORT 1
 #define BT_COMPANION_UART_BAUD 115200

@@ -172,7 +172,7 @@ void setup() {
   esp_register_shutdown_handler(yoradio_boost_off_on_restart);   // ESP.restart()/OTA
 #endif
   Serial.begin(115200);
-  nodeflash_boot();   // no-op unless /set?nodeflash=1 asked for the Node flash bridge
+  nodeflash_boot();   // no-op on April (feature removed); on a board with EN+IO0 it may enter the flash bridge
 #ifdef YORADIO_HANG_DIAG
   hangdiag_boot();
 #endif

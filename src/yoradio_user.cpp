@@ -64,7 +64,7 @@ void yoradio_on_setup() {
         // April: LDO2 (3V3_2) stays on while awake: HAT 3V3, IMU, SD, Node and the boost SHDN pin are all on it.
         ldo2_initOn();
         ldo2_waitBoostSettle();
-        Serial.println(">>> LDO2 (3V3_2) on for awake period (off in deep sleep / nodeflash cycle) <<<");
+        Serial.println(">>> LDO2 (3V3_2) on for awake period (off in deep sleep) <<<");
 #else
         pinMode(LDO2_ENABLE, OUTPUT);
         digitalWrite(LDO2_ENABLE, HIGH);   // enable LDO2 (3V3_AUX)

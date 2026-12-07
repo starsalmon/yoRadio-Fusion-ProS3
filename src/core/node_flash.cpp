@@ -13,10 +13,11 @@
 #include "esp_log.h"
 #include "esp_task_wdt.h"
 
-// BOOT (IO0) is required. Reset is either a dedicated EN pin or an LDO2 (3V3_2) power-cycle.
-#if defined(BT_COMPANION_NODE_BOOT_PIN) && (BT_COMPANION_NODE_BOOT_PIN != 255) && \
-    ((defined(BT_COMPANION_NODE_EN_PIN) && (BT_COMPANION_NODE_EN_PIN != 255)) || \
-     (defined(LDO2_ENABLE) && (LDO2_ENABLE != 255)))
+// BOOT (IO0) and a dedicated EN pin are required. April is excluded: its link is on UART2, the
+// Node's ROM loader is on UART0, EN is not wired, and there is no PCB flash header.
+#if !defined(YORADIO_BOARD_APRILS_SPEAKER) && \
+    defined(BT_COMPANION_NODE_BOOT_PIN) && (BT_COMPANION_NODE_BOOT_PIN != 255) && \
+    defined(BT_COMPANION_NODE_EN_PIN) && (BT_COMPANION_NODE_EN_PIN != 255)
 
 static RTC_NOINIT_ATTR uint32_t s_nodeflashMagic;
 static constexpr uint32_t kReq = 0x4E464C31;     // "NFL1": enter bridge on next boot

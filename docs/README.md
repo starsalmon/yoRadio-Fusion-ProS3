@@ -4,7 +4,7 @@
 
 - **ProS3 radio** (hardware, PCB, controls, SD bus fixes, lwip guard): [`PROS3.md`](PROS3.md)
 - **April's Speaker** (FeatherS3[D] + Pirate Audio pins, power, controls, BT status): [`APRILS_SPEAKER.md`](APRILS_SPEAKER.md)
-- **April's Speaker hardware / PCB reference** (power tree, net list, PCB notes, wiring PDF rev 5): [`APRILS_SPEAKER_HARDWARE.md`](APRILS_SPEAKER_HARDWARE.md)
+- **April's Speaker hardware / PCB reference** (power tree, net list, PCB notes, wiring PDF rev 6): [`APRILS_SPEAKER_HARDWARE.md`](APRILS_SPEAKER_HARDWARE.md)
 - **BT companion + UART protocol** (shared): [`BT_COMPANION.md`](BT_COMPANION.md)
 - **Controls overview**: [`CONTROLS.md`](CONTROLS.md)
 

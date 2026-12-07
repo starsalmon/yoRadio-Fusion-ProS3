@@ -36,8 +36,8 @@
 // whole Feather awake period. The Node deep-sleeps by itself when BT is idle (30 s) and on SLEEP, and
 // wakes on EXT0 GPIO0 (active low). The Feather wakes it with a SHORT open-drain low pulse on GPIO7
 // (Node IO0), APRIL_NODE_WAKE_PULSE_MS (~5 ms), then releases it. Never the 600 ms pulse, and never
-// an LDO2 cycle to wake (boost SHDN is on 3V3_2, so that would also drop 5 V). LDO2 is cycled only
-// by nodeflash; Feather deep sleep is what cuts 3V3_2.
+// an LDO2 cycle to wake (boost SHDN is on 3V3_2, so that would also drop 5 V). Feather deep sleep
+// is what cuts 3V3_2. (The old nodeflash LDO2 cycle has been removed.)
 #if defined(YORADIO_BOARD_APRILS_SPEAKER) && defined(LDO2_ENABLE) && (LDO2_ENABLE != 255)
 #define BTC_NODE_POWER_GATED 1
 #else

@@ -6,7 +6,7 @@ for two devices, one codebase, one PlatformIO env per device:
 | Device | Env | Board header | Doc |
 |--------|-----|--------------|-----|
 | ProS3 radio: Unexpected Maker ProS3 + ILI9341 + custom PCB + HiGrow BT companion | `yoradio-um_pros3-ili9341` (default) | [`boards/pros3.h`](boards/pros3.h) | [`docs/PROS3.md`](docs/PROS3.md) |
-| April's Speaker: Unexpected Maker FeatherS3 + Pirate Audio 3W HAT + microSD (pins proposed) | `aprils-speaker` | [`boards/aprils_speaker.h`](boards/aprils_speaker.h) | [`docs/APRILS_SPEAKER.md`](docs/APRILS_SPEAKER.md) |
+| April's Speaker: Unexpected Maker FeatherS3[D] + Pirate Audio 3W HAT + microSD + Node BT companion | `aprils-speaker` | [`boards/aprils_speaker.h`](boards/aprils_speaker.h) | [`docs/APRILS_SPEAKER.md`](docs/APRILS_SPEAKER.md) |
 
 The Bluetooth companion firmware (classic-BT ESP32 for A2DP send/receive) is a separate project:
 [BT-A2DP-Source-HiGrow](https://github.com/starsalmon/BT-A2DP-Source-HiGrow), protocol in

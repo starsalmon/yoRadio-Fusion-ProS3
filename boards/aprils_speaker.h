@@ -5,7 +5,8 @@
  *   pio run -e aprils-speaker                 build
  *   pio run -e aprils-speaker -t upload       (refused unless upload_port is the FeatherS3 and it is the
  *                                              only Espressif USB device, see platformio_private.ini.example)
- * Pins: PROPOSED (main PCB not final). Table + reasons: docs/APRILS_SPEAKER.md.
+ * Pins: running in the hand-wired speaker (7 Dec 2026); the PCB is not laid out yet. Table + reasons:
+ * docs/APRILS_SPEAKER.md. Schematic/PCB reference (power tree, net list): docs/APRILS_SPEAKER_HARDWARE.md.
  * Board is the FeatherS3[D] (2025 UM pinout card), not the original FeatherS3. Header GPIOs are
  * the same set: 0, 1, 3, 5, 6, 7, 8, 9, 10, 11, 12, 14, 17, 18, 33, 35, 36, 37, 38, 43, 44.
  * Header pad 13 is LDO2 3V3 out, NOT GPIO13. GPIO13 is still the onboard blue LED (not broken out).
@@ -13,7 +14,8 @@
  * HIGH=u.FL; leave alone), USB 19/20, straps 45/46. IO2 is the MAX17048 INT line, not a VBAT ADC.
  * IO15/IO16 are on the vertical STEMMA QT (LDO2) only. Strapping on the header: IO0 (BOOT) and IO3
  * (AMP_EN). AMP_EN is GPIO3 (HAT pin 22). LDO2 (GPIO39) is ON whenever the Feather is awake
- * (it powers the Node, and will also enable the 5 V boost once SHDN is wired to 3V3_2).
+ * (3V3_2 powers the HAT 3V3, IMU, SD card and Node, and enables the 5 V boost through its SHDN pin).
+ * 3V3_1 (LDO1) feeds nothing external.
  * Node EN is not wired; the Node is powered only from 3V3_2, so a nodeflash LDO2 cycle is the reset.
  * Node IO0 (boot) is GPIO7 (open-drain, released / high-Z at boot so the Node starts its app).
  * GPIO15 is unused. GPIO41 RF switch is driven HIGH for the u.FL antenna when
@@ -29,13 +31,13 @@
 #define CLOCK_TTS_LANGUAGE "en"
 
 /******************************************/
-/* FeatherS3 LDO2 (3V3_2): IO39 HIGH enables it; it powers the onboard RGB LED, the vertical STEMMA
- * QT 3V3, and the Node. April: ON for the whole awake period (audio included), including when BT
- * is idle. Driven LOW and pad-held in doSleep / doSleepW. The only other off is a nodeflash
- * power-cycle. After Cain wires the boost SHDN to 3V3_2 (4.7 k pulldown to GND), LDO2 also
- * enables 5 V; AMP_EN waits AMP_EN_AFTER_BOOST_MS after LDO2 rises. Until that rewire, the
- * existing boost still runs on its own. UART TX and Node IO0 are high-Z while LDO2 is off so
- * they cannot back-power the Node. */
+/* FeatherS3 LDO2 (3V3_2): IO39 HIGH enables it. It powers the HAT 3V3 (pins 1 + 17), the MPU6050, the
+ * microSD card, the Node, the onboard RGB LED, and the Pololu S7V8F5 boost SHDN pin (direct, with a
+ * 4.7 k pulldown to GND), so LDO2 off also cuts 5 V. April: ON for the whole awake period (audio
+ * included), including when BT is idle. Driven LOW and pad-held in doSleep / doSleepW, so nothing on
+ * 3V3_2 draws in deep sleep. The only other off is a nodeflash power-cycle (that bridge cannot reach the
+ * Node's ROM loader, see docs/APRILS_SPEAKER.md). AMP_EN waits AMP_EN_AFTER_BOOST_MS after LDO2 rises.
+ * UART TX and Node IO0 are high-Z while LDO2 is off so they cannot back-power the Node. */
 #define LDO2_ENABLE   39
 /* Infineon BGS12WN6 RF switch (onboard, not a header pin): LOW = chip antenna, HIGH = u.FL.
  * Driven HIGH as early as the static constructor, before WiFi init. Set to 0 to use the chip ant. */
@@ -75,7 +77,7 @@
 #define TFT_ROTATION 2
 /* TFT_ROTATION is the BASE rotation: web "flip screen" adds 2, MPU auto-rotate adds quarter turns. */
 /* MPU6050 auto-rotate, all four directions (square panel reuses the 240x240 layout).
- * SDA GPIO8, SCL GPIO9 (FeatherS3[D] I2C1 / horizontal STEMMA QT, LDO1). The MAX17048 fuel gauge
+ * SDA GPIO8, SCL GPIO9 (FeatherS3[D] I2C1 / horizontal STEMMA QT; the MPU VCC is on 3V3_2). The MAX17048 fuel gauge
  * is on this same bus, so the MPU uses Wire (ORIENT_WIRE), not a second controller on the same
  * pins. Buttons A/X/Y/B are remapped so the role follows the screen corner. Axis/direction
  * calibration needs a bench check. */
@@ -123,7 +125,7 @@
 /* TFT_COL_OFFSET / TFT_ROW_OFFSET are intentionally not defined: 240x240 uses 80/0. */
 
 /*****************************************/
-/* FeatherS3 pin map (PROPOSED) */
+/* FeatherS3 pin map */
 #define TFT_CS  38              /* non-RTC pin: RTC pins are kept for buttons */
 #define TFT_DC  33              /* non-RTC */
 #define TFT_RST -1              /* Pirate Audio has no panel reset */
@@ -132,7 +134,7 @@
 #define I2S_LRC  18
 #define I2S_DOUT 14             /* no MCLK needed (MAX98357A) */
 
-/* Pirate Audio buttons (active low; HAT pull-ups). All on RTC GPIOs so any can wake from deep sleep. */
+/* Pirate Audio buttons (active low; internal pull-ups, no external ones assumed). All on RTC GPIOs so any can wake from deep sleep. */
 #define BTN_LEFT    5           /* HAT A */
 #define BTN_RIGHT   6           /* HAT B */
 #define BTN_CENTER  12          /* HAT X - select (Pi pin 36) */
@@ -159,11 +161,11 @@
  * UART is UART1 (GPIO matrix) on the UART0 pads: TX GPIO43 -> Node RX GPIO16, RX GPIO44 <- Node TX
  * GPIO17. The console stays USB CDC. The S3 ROM still prints its reset banner on GPIO43, so the
  * Node will see a brief burst of 115200 baud junk on every Feather reset (same as the ProS3/HiGrow
- * link); EN/IO0 are not on 43/44, so that burst cannot glitch them. Node EN / IO0 are open-drain
- * (driven low or released) so the S3 can reset the Node and flash it through the FeatherS3 USB
- * port (src/core/node_flash.cpp, /set?nodeflash=1). Node EN is not connected. Node IO0 is GPIO7
- * on the long header (open-drain: driven low only for nodeflash, otherwise released / high-Z so
- * the Node's IO0 pull-up boots the app). GPIO15 is unused. The Node is powered from 3V3_2 (LDO2). */
+ * link); EN/IO0 are not on 43/44, so that burst cannot glitch them. Node EN is not connected. Node IO0
+ * is GPIO7 on the long header (open-drain): a 5 ms low pulse wakes the Node from deep sleep, otherwise it
+ * is released / high-Z so the Node's IO0 pull-up boots the app. (/set?nodeflash=1, src/core/node_flash.cpp,
+ * bridges these UART1 pins, but the Node's ROM loader only listens on UART0 GPIO1/3, so it cannot flash
+ * the Node; flash it over its own USB.) GPIO15 is unused. The Node is powered from 3V3_2 (LDO2). */
 #define BT_COMPANION_ENABLE 1
 #define BT_COMPANION_UART_PORT 1
 #define BT_COMPANION_UART_BAUD 115200
@@ -201,7 +203,7 @@
 #define ENC_BTNB 255
 #define ENC_INTERNALPULLUP true
 
-#define BTN_INTERNALPULLUP true   /* + HAT pull-ups; helps if a button line is still floating */
+#define BTN_INTERNALPULLUP true   /* internal (RTC) pull-ups, kept powered in sleep; external pull-ups on 3V3_2 are unconfirmed */
 /* Do not redefine BTN_LEFT/RIGHT/MODE/CENTER here — pins are in the map above. */
 //#define BTN_LEFT    255
 //#define BTN_RIGHT   255
@@ -215,10 +217,10 @@
 
 /********************************************/
 #define BIAMP_ENABLE 0          /* software DSP bi-amp — off (hardware bi-amp via L/R amp) */
-/* 5 V boost (Pololu S7V8F5 / reg09b): not GPIO-driven (BOOST_EN_PIN 255). Planned wiring:
- * boost SHDN to LDO2 3V3_2, with a 4.7 k pulldown to GND, so sleep (LDO2 off) also cuts 5 V.
- * Until that rewire, the boost stays on by itself. AMP_EN still waits AMP_EN_AFTER_BOOST_MS
- * after LDO2 is up, then the usual AMP_EN_AFTER_I2S_MS, so the order is ready for the rewire.
+/* 5 V boost (Pololu S7V8F5 / reg09b): not GPIO-driven (BOOST_EN_PIN 255). Its SHDN pin is wired
+ * to LDO2 3V3_2 (direct, with a 4.7 k pulldown to GND), so sleep (LDO2 off) also cuts 5 V (works,
+ * confirmed 7 Dec 2026). AMP_EN waits AMP_EN_AFTER_BOOST_MS after LDO2 is up, then the usual
+ * AMP_EN_AFTER_I2S_MS, so 5 V is up before the amp is enabled.
  * Override with -DBOOST_EN_PIN=<gpio> only if a separate enable pin is wired later. */
 #ifndef BOOST_EN_PIN
   #define BOOST_EN_PIN 255

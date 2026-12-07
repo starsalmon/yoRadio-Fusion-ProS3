@@ -3,18 +3,21 @@
 Board config: [`boards/aprils_speaker.h`](../boards/aprils_speaker.h) (selected by
 `-DYORADIO_BOARD_APRILS_SPEAKER=1`). Env: `aprils-speaker` in [`platformio.ini`](../platformio.ini).
 Moved here from the `aprils-speaker` repo (frozen; last commit there e470f33, which targeted the
-Waveshare ESP32-S3-Zero). The speaker now uses an **Unexpected Maker FeatherS3**. The main PCB is
-not final, so **every pin below is PROPOSED** until it is wired and bench-tested.
+Waveshare ESP32-S3-Zero). The speaker uses an **Unexpected Maker FeatherS3[D]**. The pin map below is
+what the firmware drives and is running in the speaker (7 Dec 2026); the PCB is not laid out yet. For the
+schematic and PCB work use [APRILS_SPEAKER_HARDWARE.md](APRILS_SPEAKER_HARDWARE.md) (power tree, net list,
+PCB notes, items to confirm) and the wiring PDF [aprils-speaker-wiring.pdf](aprils-speaker-wiring.pdf) (rev 4).
 
 ### Hardware
 
 | Part | Detail |
 |------|--------|
 | MCU | Unexpected Maker **FeatherS3[D]** (not the original FeatherS3): ESP32-S3, 16 MB QSPI flash, 8 MB QSPI PSRAM, native USB. PlatformIO board `um_feathers3` (no `um_feathers3d` board exists yet; flash/PSRAM match). Antenna switch is onboard GPIO41 (HIGH = u.FL; `APRIL_USE_EXTERNAL_ANTENNA 1` drives it HIGH before WiFi init). |
-| HAT | Pimoroni Pirate Audio 3W Amp: ST7789 240x240, 2x MAX98357A I2S DAC+amp (no MCLK; amp enable BCM25 pin 22, `AMP_EN` GPIO3 active high), buttons A/B/X/Y |
-| microSD | Separate 3.3 V breakout on the display's SPI bus (SD park design, as on the ProS3) |
-| BT companion | Node ESP32 (NodeMCU-32S), pins assigned below (not yet bench-tested) |
-| 5 V | Pololu S13V10F5 (#4083) 5 V 1 A buck-boost from FeatherS3 BAT, feeds HAT pins 2/4 (and, proposed, the Node 5V) |
+| HAT | Pimoroni Pirate Audio 3W Amp: ST7789 240x240, 2x MAX98357A I2S DAC+amp (no MCLK; amp enable BCM25 pin 22, `AMP_EN` GPIO3 active high), buttons A/B/X/Y. HAT 3V3 (pins 1 + 17) from **3V3_2**, 5 V (pins 2/4) from the boost |
+| microSD | Separate 3.3 V breakout on the display's SPI bus (SD park design, as on the ProS3). VCC from **3V3_2** (no draw in sleep) |
+| IMU | MPU6050 breakout on I2C (SDA 8 / SCL 9, shared with the MAX17048), VCC from **3V3_2** |
+| BT companion | Node ESP32 (NodeMCU-32S), 3V3 from **3V3_2**. UART 43/44, wake pulse on GPIO7 -> Node IO0. Sleep/wake verified in the speaker on 7 Dec 2026 |
+| 5 V | Pololu **S7V8F5** (#2123, "reg09b") 5 V step-up/step-down (Vin 2.7-11.8 V, about 1 A) from FeatherS3 BAT, feeds HAT pins 2/4 only. Its SHDN pin is wired to 3V3_2 (+ 4.7 k pulldown to GND), so deep sleep cuts 5 V; works (Cain, 7 Dec). Replaced the S13V10F5 (#4083) in the older docs |
 | Battery | LiPo on the FeatherS3[D] JST; MAX17048 on I2C1 (8/9), INT on IO2; VBUS sense IO34 (`src/battery/battery.cpp`) |
 
 FeatherS3 references (Unexpected Maker):
@@ -36,7 +39,7 @@ Flash layout: [`partitions/partition_16MB_ota_spiffs_bigspiffs.csv`](../partitio
 the same as the ProS3 (app0 at 0x10000, 5 MB per OTA slot). The current image uses 2,997,695 of
 5,242,880 bytes (57 %). PSRAM: `board_build.psram = qspi`, `BOARD_HAS_PSRAM`.
 
-### Pins (PROPOSED)
+### Pins
 
 | Function | Pi HAT pin (BCM) | FeatherS3 GPIO | Define | Why |
 |----------|------------------|----------------|--------|-----|
@@ -57,17 +60,17 @@ the same as the ProS3 (app0 at 0x10000, 5 MB per OTA slot). The current image us
 | Button Y | 18 (24); older HATs 38 (20) | **11** | `BTN_MODE` | RTC GPIO; deep-sleep wake (`WAKE_PIN4`) |
 | NeoPixel (onboard) | | 40 | `BUILTIN_NEOPIXEL_PIN` | fixed; needs LDO2 on |
 | Battery | | 2 (MAX17048 INT), 34 (VBUS) | `BATTERY_INT`, `CHARGE_SENSE_PIN` | IO2 is not a header pin and is not an ADC |
-| BT UART1 TX -> Node RX2 (16) | | **43** | `BT_COMPANION_UART_TX` | UART0 TX pad, GPIO-matrixed as UART1. Console stays USB CDC. The ROM prints its reset banner here, so the Node sees a brief junk burst on every Feather reset (same as the ProS3/HiGrow link). |
+| BT UART1 TX -> Node RX2 (16) | | **43** | `BT_COMPANION_UART_TX` | UART0 TX pad, GPIO-matrixed as UART1. Console stays USB CDC. Idles high while 3V3_2 is on; high-Z just before sleep. The ROM prints its reset banner here, so the Node sees a brief junk burst on every Feather reset (same as the ProS3/HiGrow link). |
 | BT UART1 RX <- Node TX2 (17) | | **44** | `BT_COMPANION_UART_RX` | UART0 RX pad; UART RX only, no longer a boost/amp pin |
 | BT wake -> Node 33 | | unused (**255**) | `BT_COMPANION_WAKE_PIN` | No dedicated wake wire. The Node wakes from its own deep sleep on **IO0** (see the Node IO0 row: GPIO7 short pulse) |
-| Node 3V3 | | **3V3_2** (LDO2, GPIO39) | `LDO2_ENABLE` | Node is powered only from LDO2. ON for the whole Feather awake period (audio included, even when BT is idle). Off in deep sleep (GPIO39 held low) and during a nodeflash power-cycle (that cycle is the Node reset). Planned: boost SHDN also tied to 3V3_2 with a 4.7 k pulldown |
+| 3V3_2 (LDO2) enable | | **39** (on-board) | `LDO2_ENABLE` | ON for the whole Feather awake period (audio included, even when BT is idle). Off in deep sleep (GPIO39 held low) and during a nodeflash power-cycle. Powers the HAT 3V3, IMU, SD card, Node 3V3, the boost SHDN pin and the on-board NeoPixel. 3V3_1 (LDO1) feeds nothing external |
 | Node EN (reset) | | unused (**255**, was 16) | `BT_COMPANION_NODE_EN_PIN` | EN is not connected. GPIO16 (vertical STEMMA) is free |
 | Node IO0 (boot) | | **7** | `BT_COMPANION_NODE_BOOT_PIN` | open-drain. **Two uses:** (1) *Node wake* — low for `APRIL_NODE_WAKE_PULSE_MS` (**5 ms**, tune 2–10) then released, wakes the Node from deep sleep (EXT0, active low); (2) *nodeflash* — held low across an LDO2 cycle to enter the ROM loader. Released / high-Z at boot so the Node's IO0 pull-up starts the app. On the long header (was GPIO15; Cain: cannot use 15) |
-| 5 V boost enable | | unused (**255**) | `BOOST_EN_PIN` | The panel needs 5 V, so the boost stays on and is not GPIO-driven. Override with `-DBOOST_EN_PIN=<gpio>` only if a shutdown pin is wired later |
+| 5 V boost enable | | unused (**255**) | `BOOST_EN_PIN` | Not GPIO-driven: the Pololu S7V8F5 SHDN pin is wired straight to 3V3_2 (with a 4.7 k pulldown to GND), so it follows LDO2. Override with `-DBOOST_EN_PIN=<gpio>` only if a separate enable is wired |
 | Amp / DAC enable, HAT pin 22 (BCM25) | 22 (25) | **3** | `AMP_EN_PIN` (`AMP_EN_ON HIGH`) | Pimoroni: BCM25 "must be driven high to enable the DAC." Amp on after I2S clocks are running (`AMP_EN_AFTER_I2S_MS` 50), off before I2S stop and before deep sleep. Early constructor drives GPIO3 LOW. A 1k pulldown to GND is fine (MAX98357A already has an internal pulldown). IO3 is a header strapping pin (JTAG-source only if that eFuse is set; UM default is not). **GPIO13 is not on the header** (onboard LED only). `-DAMP_EN_ON=LOW` if inverted |
 | Antenna RF switch | | **41** (onboard) | `RF_SWITCH` / `APRIL_USE_EXTERNAL_ANTENNA 1` | Infineon BGS12WN6: HIGH = u.FL, LOW = chip antenna. Driven HIGH as early as the static constructor, before WiFi init. Set `APRIL_USE_EXTERNAL_ANTENNA` to 0 for the onboard chip antenna |
-| MPU6050 SDA (auto-rotate) | | **8** | `ORIENT_SDA` | I2C1 / horizontal STEMMA QT (LDO1). Shared with the MAX17048 (`ORIENT_WIRE Wire`) |
-| MPU6050 SCL (auto-rotate) | | **9** | `ORIENT_SCL` | I2C1 SCL. MPU VCC 3V3 (LDO1), GND, AD0 unconnected |
+| MPU6050 SDA (auto-rotate) | | **8** | `ORIENT_SDA` | I2C1 / horizontal STEMMA QT. Shared with the MAX17048 (`ORIENT_WIRE Wire`) |
+| MPU6050 SCL (auto-rotate) | | **9** | `ORIENT_SCL` | I2C1 SCL. MPU VCC from 3V3_2 (off in sleep), GND, AD0 and INT unconnected |
 
 ### FeatherS3[D] header audit (UM 2025 pinout card)
 
@@ -80,7 +83,7 @@ Main-header GPIOs, all of them: **0, 1, 3, 5, 6, 7, 8, 9, 10, 11, 12, 14, 17, 18
 | 3 | `AMP_EN` (HAT pin 22) | yes, a JTAG-source strap (UM default eFuse is not set); 1k pulldown is fine |
 | 5, 6, 11, 12 | Pirate Audio buttons A/B/Y/X | yes |
 | 7 | Node IO0 (`BT_COMPANION_NODE_BOOT_PIN`) | yes — open-drain, released / high-Z at boot |
-| 8, 9 | MPU SDA/SCL and MAX17048 (I2C1 / horizontal STEMMA, LDO1) | yes, one bus (`Wire`) |
+| 8, 9 | MPU SDA/SCL and MAX17048 (I2C1 / horizontal STEMMA) | yes, one bus (`Wire`); MPU on 3V3_2, MAX17048 on the Feather |
 | 10 | backlight PWM | yes |
 | 14, 17, 18 | I2S DOUT/BCLK/LRC | yes |
 | 33, 38 | TFT D/C, TFT CS | yes |
@@ -108,51 +111,58 @@ GPIO15 is unused (vertical STEMMA only). GPIO44 is UART RX only (`MUTE_PIN` is 2
 - ST7789 240×240 sits on 240×320 GRAM. Base rotation is `TFT_ROTATION 2`; web flip adds 2 and MPU
   auto-rotate adds quarter turns, then `Adafruit_ST7789::setRotation` applies rowstart=80 (rot 0/1)
   or 0 (rot 2/3). The old `TFT_ROW_OFFSET=0` applied to both starts chopped the image on flip.
-- Buttons are active low. The HAT has pull-ups **and** the firmware enables the internal pull-ups.
-- The companion UART is UART1 on pins 43/44. Rewire from the old 15/16 UART and 8/9 EN/IO0/MPU pins;
-  the wiring PDF predates this remap and is stale.
+- Buttons are active low. The firmware enables the internal pull-ups and assumes **no** external ones (`config.cpp`: "Buttons have no external pull-ups"); the RTC pull-ups stay powered in deep sleep so A/B/X/Y can wake it. 3V3_2 is off in sleep, so a pull-up on it would not help. Check the HAT schematic before copying any pull-up into the PCB.
+- The companion UART is UART1 on pins 43/44 (the old 15/16 UART and 8/9 EN/IO0 wiring is gone). The wiring PDF
+  was redrawn for this on 7 Dec 2026 (rev 4).
 
 ### Power
 
-| Pi HAT pin | Signal | FeatherS3 |
-|------------|--------|-----------|
-| **17** | 3V3, **feeds the display logic** | 3V3 (LDO1) |
-| 1 | 3V3 | 3V3 (LDO1) |
-| 2 / 4 | 5V (amp rail) | Pololu S13V10F5 VOUT (VIN = FeatherS3 BAT) |
-| 6, 9, 14, 20, 25, 30, 34, 39 | GND | GND |
+Full power tree, net list and PCB notes: [APRILS_SPEAKER_HARDWARE.md](APRILS_SPEAKER_HARDWARE.md).
 
-- Feed the HAT's 3V3 from **LDO1** (always on). LDO2 turns off in deep sleep, so HAT pull-ups on LDO2
-  would float the buttons and could cause false wakes.
-- Do **not** put the SD breakout on LDO2 now that the Node is powered from 3V3_2. Feed the SD from
-  LDO1, or accept that nodeflash (an LDO2 cycle) would also drop the card.
-- Pololu S13V10F5: 1 A max (S13V15F5/S13V20F5 are pin-compatible upgrades); no enable pin of its own.
-  The panel needs 5 V, so the boost stays on and `BOOST_EN_PIN` is 255 (not driven).
-- HAT pin 22 (BCM25) is the 3.3 V amp/DAC enable, not a 5 V rail. It is driven from `AMP_EN` GPIO3
-  (active HIGH). Do not put 5 V on pin 22. Do not use GPIO13 (onboard LED, not broken out).
+| Rail | Source | Awake | Deep sleep | Loads |
+|------|--------|-------|------------|-------|
+| VBAT | LiPo / USB path on the Feather | on | on | Feather; Pololu VIN |
+| 3V3_1 | Feather LDO1 | on | on | the Feather only; **nothing external** (Cain, 7 Dec) |
+| 3V3_2 | Feather LDO2 (GPIO39 enable) | on | **off**, GPIO39 held low | HAT 3V3 (pins 1 + 17), IMU, SD card, Node 3V3, Pololu SHDN + 4.7 k pulldown, on-board NeoPixel |
+| 5 V | Pololu S7V8F5, VIN = BAT, SHDN = 3V3_2 | on | **off** | HAT pins 2 / 4 (MAX98357A amps) |
+
+| Pi HAT pin | Signal | Source |
+|------------|--------|--------|
+| 1, 17 | 3V3 (pin 17 feeds the display logic) | 3V3_2 |
+| 2 / 4 | 5V (amp rail) | Pololu S7V8F5 VOUT |
+| 6, 9, 14, 20, 25, 30, 34, 39 | GND | GND |
+| 22 | amp / DAC enable (BCM25), 3.3 V logic | `AMP_EN` GPIO3 |
+
+- **3V3_2 is the switched rail.** IMU, SD, the HAT 3V3 and the Node all run from it, so none of them draw anything in
+  deep sleep. It is ON whenever the Feather is awake (audio included, even when BT is idle) and driven LOW and
+  pad-held off in `doSleep` / `doSleepW`. The only other off is the nodeflash power-cycle (which does not work, see
+  "Flashing the Node"). Do not keep the HAT 3V3 on LDO1 for the buttons' sake: they rely on the Feather's
+  internal/RTC pull-ups, not on HAT pull-ups.
+- **5 V boost = Pololu S7V8F5** (#2123, "reg09b"; Vin 2.7-11.8 V, about 1 A, less when stepping up from a low
+  battery). SHDN is active high with an internal 100 k pull-up to VIN; off below 0.4 V, on above 1.2 V. It is wired
+  directly to 3V3_2 with a 4.7 k pulldown to GND, so SHDN is about 0.19 V at 4.2 V when LDO2 is off and 3.3 V when on.
+  Shutdown works (Cain, 7 Dec). There is no boost GPIO (`BOOST_EN_PIN` 255). Start-up order: `ldo2_initOn()`, 3V3_2
+  rises, boost starts; `AMP_EN` waits `AMP_EN_AFTER_BOOST_MS` (50 ms) after LDO2 rose and `AMP_EN_AFTER_I2S_MS`
+  (50 ms) after I2S started. Check on a scope that 5 V is up within 50 ms; raise the constant if not.
+- HAT pin 22 (BCM25) is the 3.3 V amp/DAC enable, not a 5 V rail. It is driven from `AMP_EN` GPIO3 (active HIGH).
+  Do not put 5 V on pin 22. Do not use GPIO13 (onboard LED, not broken out). AMP_EN is latched low through sleep.
 - **LDO2 (GPIO39)** is an onsemi **NCP167BMX330TBG** 3.3 V, 700 mA LDO (FeatherS3[D] schematic
-  `schematic-feathers3d-p1.pdf`; UM advertises 2× 700 mA). It powers the onboard RGB NeoPixel
-  (GPIO40), the vertical STEMMA QT 3V3, and the Node. ALS (IO4) is on the main (LDO1) rail. The
-  HAT 3V3 / display stay on LDO1. **LDO2 is ON whenever the Feather is awake** (audio included),
-  even when BT is idle, so the Node stays running. It is driven LOW and pad-held in deep sleep,
-  and is power-cycled only for `nodeflash`. After Cain wires the Pololu S7V8F5 (reg09b) SHDN pin
-  to 3V3_2 with a 4.7 k pulldown to GND, sleep will also cut 5 V (panel backlight). Until that
-  rewire, the existing boost still runs on its own. AMP_EN still waits `AMP_EN_AFTER_BOOST_MS`
-  after LDO2 rises, then `AMP_EN_AFTER_I2S_MS`, so the startup order is ready for the rewire.
-  The onboard NeoPixel is powered with LDO2 (dark in sleep); NeoStatus is left as-is.
-  UART TX (GPIO43, would idle high) and Node IO0 (GPIO7) are detached / high-Z while the Node is
-  unpowered. I2S and UART already have 100 Ω series resistors, so shared I2S to the amp
-  (GPIO 17/18/14, also wired to the Node) is left running during radio play.
-- Node draw is typically ~80–150 mA idle and ~250–400 mA on Wi‑Fi/BT TX peaks, sometimes short
-  spikes higher. 700 mA should have margin for the Node plus a few mA for the NeoPixel, but
-  simultaneous Wi‑Fi+BT TX can approach the rating; a bulk capacitor on the Node 3V3 is wise, and
-  other hungry loads should not share LDO2.
-- Node reset / download-mode entry: hold GPIO7 (Node IO0) low, cycle LDO2, then release IO0
-  (high-Z). There is no EN wire. GPIO7 is released / high-Z at every normal boot so the Node
-  starts its app.
+  `schematic-feathers3d-p1.pdf`; UM advertises 2x 700 mA). Estimated loads: Node about 80-150 mA idle and 250-400 mA
+  on Wi-Fi/BT TX peaks, HAT logic and backlight, SD up to about 100 mA, IMU, NeoPixel, 0.7 mA through the SHDN
+  pulldown. Simultaneous peaks can approach the rating: use a bulk capacitor at the Node and check the datasheet for
+  dropout and heat at Vin 5 V (USB) before adding loads.
+- The onboard NeoPixel is powered from LDO2 (dark in sleep); NeoStatus is left as-is. The vertical STEMMA QT
+  (IO15/IO16 + LDO2 3V3) is unused now that the Node link is on IO43/IO44.
+- UART TX (GPIO43) idles **high** while LDO2 is on, so the Node's RX never floats (a floating RX was resetting the
+  Node's idle timer: 7035b40). Just before sleep, UART TX and Node IO0 (GPIO7) go high-Z
+  (`btcompanion_parkForAprilSleep`) so they cannot back-power the Node while 3V3_2 drops. I2S and UART already have
+  100 ohm series resistors, so the shared I2S to the amp (GPIO 17/18/14, also wired to the Node) is left running
+  during radio play.
+- Node reset / download-mode entry: there is no EN wire. A Node reset is a 3V3_2 power-cycle, with GPIO7 (Node IO0)
+  held low for download mode. GPIO7 is released / high-Z at every normal boot so the Node starts its app. In-place
+  flashing needs the Node's UART0 routed to a header: see "Flashing the Node".
 - Series resistors (~100 R) on the SD lines, as on the ProS3 PCB, are recommended.
-- I2S and UART already have **100 Ω series resistors** on the board (Cain), so those lines are
-  not parked in firmware beyond UART TX high-Z while the Node is unpowered.
-- Backlight on but blank panel usually means pin 17 is not tied to 3V3.
+- Backlight on but blank panel usually means HAT pin 17 is not tied to 3V3_2.
 
 ### Battery
 
@@ -197,8 +207,9 @@ volume percent in the row — volume is the bar underneath. Constants are `APRIL
 (`ORIENT_QUARTER_OFFSET 2`), so that button's *role* is MODE; sleep is bound to the physical
 button (and still also to role-A, the top-left of the displayed screen). It shows
 SLEEPING, waits for every button to be released (so letting go of A does not wake it), turns the
-amp off, then drives LDO2 (GPIO39) low and pad-holds it through deep sleep (Node off; 5 V / backlight
-will also drop once boost SHDN is wired to 3V3_2). All four buttons wake it: A/B/X/Y are GPIO
+amp off, parks the Node UART/IO0 pins high-Z, then drives LDO2 (GPIO39) low and pad-holds it through deep
+sleep. That switches off 3V3_2 (HAT 3V3, IMU, SD, Node) and, through the boost SHDN pin, the 5 V rail and the
+backlight. All four buttons wake it: A/B/X/Y are GPIO
 5/6/12/11, all RTC GPIOs on the ESP32-S3 (0-21), armed as ext1 any-low (`WAKE_PIN1..4`) with the internal
 RTC pull-ups kept powered (`ESP_PD_DOMAIN_RTC_PERIPH` on). Wake is a full reboot (same as a cold boot:
 LDO2 comes back on, the Node cold-boots); the press that woke it is ignored so it does not also change volume/mode.
@@ -279,28 +290,33 @@ Node sleep/wake (Node branch `cursor/april-node-sleep-wake`, April NodeMCU-32S b
 - The Feather's RX (GPIO44) may float while the Node sleeps (classic ESP32 cannot hold a non-RTC UART TX
   pad in deep sleep); the line is idle-high through the Node pad's last state in practice but is
   unverified. The UART is only read while BT is in use.
-- nodeflash is unchanged (GPIO7 held low + LDO2 cycle).
+- **Verified in the speaker on 7 Dec 2026 (Feather 7035b40, Node cad291e).** Boot: `SLEEP` goes out with no reply
+  (Node already asleep). Entering Bluetooth: `PING` unanswered, GPIO7 pulse, `READY wake=ext0`, `PONG`, then
+  `HANDOVER` / `MODE RX` replies. Leaving: `MODE TX`, `SLEEP`, `OK sleep`, then silence. Log:
+  `firmware-backups/april-feather-7035b40-bt-wake-test-20261207-114935.log` (local, not in git).
+- Node flashing is **not** done through the Feather (see "Flashing the Node").
 
 Receive name: "April's Speaker". Only one side drives the shared I2S lines; the Node sets them to
 high-impedance inputs first thing in `setup()` and whenever it is not the active source.
 Protocol: [BT_COMPANION.md](BT_COMPANION.md). Wiring PDF: [aprils-speaker-wiring.pdf](aprils-speaker-wiring.pdf).
 
-### Flashing the Node through the FeatherS3
+### Flashing the Node
 
-The S3 can act as a USB <-> UART bridge to the Node's ROM loader (`src/core/node_flash.cpp`):
+The Node's ESP32 ROM loader (and its boot log) use **UART0 (GPIO1 TX / GPIO3 RX)** only. The Feather link is on
+the Node's **UART2 pins GPIO16 / GPIO17**, so nothing the Feather sends on IO43/IO44 can reach the loader.
 
-```bash
-curl "http://<speaker-ip>/set?nodeflash=1"      # or type: nodeflash 1  on the USB console
-# S3 reboots into the bridge (no WiFi/audio), holds Node IO0 low and power-cycles LDO2
-esptool --chip esp32 --port /dev/cu.usbmodemXXXX --before no-reset --after no-reset -b 460800 \
-  write-flash 0x10000 .pio/build/nodemcu32s_bt_companion/firmware.bin
-```
-
-- `--before no-reset` is required: esptool's DTR/RTS reset would reset the FeatherS3, not the Node.
-  (esptool 4.x spelling: `--before no_reset --after no_reset write_flash`.)
-- Baud changes are followed automatically (the bridge watches esptool's CHANGE_BAUDRATE command).
-- 30 s after the last traffic (5 min if nothing connects) the S3 resets the Node into its app and
-  restarts normally. If the S3 is reset mid-session it releases the Node into its app on the next boot.
+- **Today: over the Node's own micro-USB** (CP2102 = UART0). Read the MAC first (`esptool --chip esp32 read_mac`,
+  Node `94:b9:7e:57:4f:70`), then `esptool --chip esp32 --port <port> write-flash 0x10000 .pio/build/nodemcu32s_bt_companion/firmware.bin`
+  (app only; back up first). Unplug that USB afterwards.
+- **`/set?nodeflash=1` is broken.** It reboots the Feather into a USB-to-UART1 bridge on IO43/IO44 and power-cycles
+  3V3_2, but esptool then fails with "No serial data received" because the loader is on UART0 (tested, Dec 2026). The
+  older instruction to type `nodeflash 1` on the USB console is wrong as well: the serial/telnet command parser
+  (`telnet.cpp`) has no `nodeflash` command, only the HTTP `nodeflash` key (`commandhandler.cpp`) exists. The feature
+  stays compiled in but should not be used (it takes WiFi and audio down for 30 s to 5 min); disabling or removing it
+  is a firmware change for Cain to decide.
+- **On the PCB**: route Node GND, TXD0 (IO1), RXD0 (IO3), EN and IO0 to a header (J2) and flash from a USB-UART
+  adapter in place, with the Feather awake so 3V3_2 powers the Node. IO0 is shared with Feather IO7 (open-drain), so
+  the adapter and the Feather do not fight. Details: [APRILS_SPEAKER_HARDWARE.md](APRILS_SPEAKER_HARDWARE.md#flashing-the-node).
 
 ### Build / upload
 
@@ -323,14 +339,16 @@ descriptors only (no port is opened) and refuses unless:
 
 ### Status
 
-Builds from this repo; never flashed from it, and never run on a FeatherS3. Bench-test: the pin map,
-the shared-bus display lock (instead of April's old `startWrite` mutex), battery readings. Not ported
-(not needed on a PSRAM S3, or would change the ProS3): the no-PSRAM paths, April's boot reorder, the
-cached SD index, the clock-TTS gate and `HIDE_VU`.
+Builds and runs on the FeatherS3[D] in the speaker (`aprils-speaker`, main 7035b40): display, SD, IMU auto-rotate,
+buttons and deep sleep, the MAX17048 battery readings, the 3V3_2 rail with the boost SHDN (confirmed), and the Node
+link with sleep/wake (verified 7 Dec 2026). Not ported (not needed on a PSRAM S3, or would change the ProS3): the
+no-PSRAM paths, April's boot reorder, the cached SD index, the clock-TTS gate and `HIDE_VU`. Still open: the PCB
+itself (see [APRILS_SPEAKER_HARDWARE.md](APRILS_SPEAKER_HARDWARE.md) "To confirm").
 
-Wiring map (PDF): [aprils-speaker-wiring.pdf](aprils-speaker-wiring.pdf) — **stale** for UART (now 43/44),
-MPU (now 8/9), Node power (3V3_2 / LDO2; EN not connected; IO0 on GPIO7, not 15), `AMP_EN` (GPIO3), `BOOST_EN` (not driven),
-wake unused, and u.FL on GPIO41. Trust the table above until the PDF is redrawn.
+Wiring map (PDF): [aprils-speaker-wiring.pdf](aprils-speaker-wiring.pdf), rev 4 (7 Dec 2026): block diagram,
+power tree, FeatherS3[D] / HAT / Node pinouts, parts, net list and PCB notes. Regenerate it with
+`python3 tools/docs/make_aprils_wiring_pdf.py` (data in `tools/docs/aprils_speaker_hw.py`, same data as
+[hardware/aprils-speaker-netlist.csv](hardware/aprils-speaker-netlist.csv)).
 
 ### MQTT / controls notes
 

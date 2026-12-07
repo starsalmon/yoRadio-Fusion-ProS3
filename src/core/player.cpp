@@ -636,7 +636,7 @@ static void audioRailsApply(bool on, bool sequential) {
     if (sequential && ampPin != 255) {
       // Boost present: wait after the rail comes up. Boost unused (April): I2S is already
       // clocking when setOutputPins(true) runs; a short settle before SD_MODE avoids a pop.
-      // April also waits out AMP_EN_AFTER_BOOST_MS from LDO2-on (boost SHDN will be 3V3_2).
+      // April also waits out AMP_EN_AFTER_BOOST_MS from LDO2-on (boost SHDN is wired to 3V3_2).
 #if defined(YORADIO_BOARD_APRILS_SPEAKER)
       ldo2_waitBoostSettle();
       audioRailsDelayMs(AMP_EN_AFTER_I2S_MS);

@@ -1,0 +1,46 @@
+id,net,from,to,domain,in_sleep,category,notes
+1,VBAT,U1 BAT (LiPo),U3 VIN,VBAT 3.0-4.2 V,live,power,Boost input. Pololu has no reverse-polarity protection. Source pad (BAT) carried over from rev 3: confirm.
+2,V5,U3 VOUT,A1 pin 2 (5V),5 V,OFF (SHDN low),power,Amp rail. Up only while 3V3_2 is on. AMP_EN waits AMP_EN_AFTER_BOOST_MS (50 ms) after LDO2 rises.
+3,V5,U3 VOUT,A1 pin 4 (5V),5 V,OFF (SHDN low),power,Second 5 V pin of the HAT.
+4,3V3_2,U1 LDO2 3V3 (header pad 13),U3 SHDN,3V3_2,OFF,power,Direct connection. 3V3_2 high (> 1.2 V) = boost on. Works; verified by Cain 7 Dec.
+5,SHDN_PD,U3 SHDN,R1 (4.7 k) to GND,3V3_2,low,power,Keeps SHDN < 0.4 V when LDO2 is off (internal 100 k pull-up to VIN gives about 0.19 V at 4.2 V). Costs 0.7 mA while awake.
+6,3V3_2,U1 LDO2 3V3,A1 pin 1 (3V3),3V3_2,OFF,power,HAT logic. Both 3V3 pins (1 and 17) on 3V3_2.
+7,3V3_2,U1 LDO2 3V3,A1 pin 17 (3V3),3V3_2,OFF,power,Feeds the ST7789 logic. Backlight blank = pin 17 not tied.
+8,3V3_2,U1 LDO2 3V3,M1 VCC,3V3_2,OFF,power,IMU. No draw in sleep.
+9,3V3_2,U1 LDO2 3V3,M2 VCC (pin 1),3V3_2,OFF,power,SD card. No draw in sleep.
+10,3V3_2,U1 LDO2 3V3,U2 3V3 (pin 1),3V3_2,OFF,power,Node supply. Firmware/docs say its 3V3 pin (rev 3 PDF proposed 5 V from the boost: dropped). Power-cycling LDO2 is the only Node reset. Confirm.
+11,3V3_1,U1 3V3 (LDO1),(no connection),3V3_1,live,power,"Nothing external uses 3V3_1 (Cain, 7 Dec). It only runs the Feather itself."
+12,GND,U1 GND,"A1 pins 6, 9, 14, 20, 25, 30, 34, 39",GND,-,gnd,One common ground.
+13,GND,U1 GND,"U2 GND (pins 14, 32, 38), M1 GND, M2 GND (pin 6), U3 GND, R1",GND,-,gnd,
+14,SPI_SCK,U1 IO36 (SCK),A1 pin 23 (BCM11) + M2 CLK (4),3V3 logic,hi-Z,spi,"TFT 20 MHz (40 MHz while a screensaver runs), SD 10 MHz. Shared bus, SD_SHARE_TFT_SPI 1. 100 R series on SD lines recommended."
+15,SPI_MOSI,U1 IO35 (MOSI),A1 pin 19 (BCM10) + M2 MOSI (3),3V3 logic,hi-Z,spi,Shared.
+16,SPI_MISO,M2 MISO (5),U1 IO37 (MISO),3V3 logic,hi-Z,spi,The HAT does not use MISO.
+17,TFT_CS,U1 IO38,"A1 pin 26 (BCM7, CE1)",3V3 logic,hi-Z,spi,"TFT_CS. Driven HIGH at boot, no external pull-up in firmware."
+18,TFT_DC,U1 IO33,A1 pin 21 (BCM9),3V3 logic,hi-Z,spi,TFT_DC. TFT_RST -1: the HAT has no reset line.
+19,BL_PWM,U1 IO10,A1 pin 33 (BCM13),3V3 logic,hi-Z,spi,"BRIGHTNESS_PIN, LEDC PWM. Set to 0 before sleep."
+20,SD_CS,U1 IO1,M2 CS (2),3V3 logic,hi-Z,spi,"SDC_CS. Driven HIGH at boot (SD park). Any pull-up must go to 3V3_2, not an always-on rail."
+21,I2S_BCLK,U1 IO17,A1 pin 12 (BCM18) + U2 IO26 (pin 10),3V3 logic,hi-Z,i2s,"Shared with the Node: only one side drives, the other is high-Z. 100 R series already on the board."
+22,I2S_LRC,U1 IO18,A1 pin 35 (BCM19) + U2 IO25 (pin 9),3V3 logic,hi-Z,i2s,LRCK / WS.
+23,I2S_DATA,U1 IO14,A1 pin 40 (BCM21) + U2 IO22 (pin 36),3V3 logic,hi-Z,i2s,"No MCLK (MAX98357A). Node: data in for BT send, data out while it is I2S master (BT receive)."
+24,AMP_EN,U1 IO3,A1 pin 22 (BCM25),3V3 logic,held LOW,i2s,"Active high 3.3 V logic, NOT a power pin. Amp on after I2S runs, off before I2S stops and before sleep. IO3 is a JTAG-source strap (eFuse not set). 1 k pulldown OK."
+25,BTN_A,A1 pin 29 (BCM5),U1 IO5,3V3 logic,"RTC pull-up, wakes",btn,BTN_LEFT. Active low. Hold ~2 s on the player screen = deep sleep. ext1 any-low wake.
+26,BTN_B,A1 pin 31 (BCM6),U1 IO6,3V3 logic,"RTC pull-up, wakes",btn,BTN_RIGHT.
+27,BTN_X,A1 pin 36 (BCM16),U1 IO12,3V3 logic,"RTC pull-up, wakes",btn,BTN_CENTER.
+28,BTN_Y,A1 pin 18 (BCM24),U1 IO11,3V3 logic,"RTC pull-up, wakes",btn,BTN_MODE. Older HATs use pin 38 (BCM20).
+29,I2C_SDA,U1 IO8,M1 SDA (+ on-board MAX17048),3V3 logic,hi-Z,ctrl,"Wire, 400 kHz. Confirm where the pull-ups are (see PCB notes)."
+30,I2C_SCL,U1 IO9,M1 SCL (+ on-board MAX17048),3V3 logic,hi-Z,ctrl,Same bus as the fuel gauge (0x36); IMU 0x68.
+31,BT_UART_TX,U1 IO43 (UART1 TX),"U2 IO16 (RX, pin 27)",3V3 logic,hi-Z (parked),bt,115200 8N1. Idles HIGH while LDO2 is on (7035b40); parked hi-Z just before LDO2 goes off. The S3 ROM prints a junk burst here at every reset.
+32,BT_UART_RX,"U2 IO17 (TX, pin 28)",U1 IO44 (UART1 RX),3V3 logic,n/a,bt,"Node replies: PONG, READY wake=<ext0|boot>, OK sleep, STATUS ..."
+33,NODE_IO0,U1 IO7 (open-drain),"U2 IO0 (pin 25, RTC_GPIO11)",3V3 logic,hi-Z,bt,"Wake: low for 5 ms then release (APRIL_NODE_WAKE_PULSE_MS), Node ext0 active low. Verified 7 Dec (READY wake=ext0). Never hold low across a Node reset: that is download mode. Node needs a ~10 k pull-up to 3V3_2 on IO0."
+34,NODE_EN,U2 EN (pin 2),(not connected to the Feather),3V3_2,-,caution,"Reset is a 3V3_2 power-cycle. For in-place flashing, bring EN to the programming header (PCB proposal)."
+35,NODE_TXD0,"U2 IO1 (TX0, pin 35)",J2 pin 2 (PCB proposal),3V3_2,-,caution,"PCB PROPOSAL, not in the current build. ROM loader and boot log use UART0 only; the Feather link (UART2 pins 16/17) cannot flash."
+36,NODE_RXD0,"U2 IO3 (RX0, pin 34)",J2 pin 3 (PCB proposal),3V3_2,-,caution,PCB PROPOSAL.
+37,NODE_EN,U2 EN (pin 2),J2 pin 4 (PCB proposal),3V3_2,-,caution,PCB PROPOSAL. 10 k pull-up + 1 uF to GND on EN (NodeMCU board has them; a bare module does not).
+38,NODE_IO0,U2 IO0 (pin 25),J2 pin 5 (PCB proposal),3V3_2,-,caution,PCB PROPOSAL. Shares the net with U1 IO7. Programmer pulls it low through an open-drain stage only.
+39,GND,U2 GND,J2 pin 1 (PCB proposal),GND,-,caution,PCB PROPOSAL. J2 carries no 3V3: the Node is already powered from 3V3_2.
+40,(on-board),U1 IO2,MAX17048 ALRT,-,-,onboard,"BATTERY_INT, input pull-up. Not a header pin, not an ADC."
+41,(on-board),U1 IO34,VBUS sense,-,-,onboard,"CHARGE_SENSE_PIN, USB present."
+42,(on-board),U1 IO39,LDO2 enable (NCP167BMX330TBG),-,held LOW,onboard,Pad-held low through deep sleep (gpio_hold).
+43,(on-board),U1 IO40,RGB NeoPixel data,3V3_2,dark,onboard,The NeoPixel is powered from LDO2: dark in sleep.
+44,(on-board),U1 IO41,BGS12WN6 RF switch,-,-,onboard,"HIGH = u.FL, LOW = chip antenna. APRIL_USE_EXTERNAL_ANTENNA 1."
+45,(on-board),U1 IO13 / IO4,blue LED / ambient light sensor,-,-,onboard,Unused by firmware (BH1750_ENABLE 0).

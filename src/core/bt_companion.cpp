@@ -36,7 +36,7 @@
 // whole Feather awake period. The Node deep-sleeps by itself when BT is idle (30 s) and on SLEEP, and
 // wakes on EXT0 GPIO0 (active low). The Feather wakes it with a SHORT open-drain low pulse on GPIO7
 // (Node IO0), APRIL_NODE_WAKE_PULSE_MS (~5 ms), then releases it. Never the 600 ms pulse, and never
-// an LDO2 cycle to wake (once boost SHDN is on 3V3_2 that would also drop 5 V). LDO2 is cycled only
+// an LDO2 cycle to wake (boost SHDN is on 3V3_2, so that would also drop 5 V). LDO2 is cycled only
 // by nodeflash; Feather deep sleep is what cuts 3V3_2.
 #if defined(YORADIO_BOARD_APRILS_SPEAKER) && defined(LDO2_ENABLE) && (LDO2_ENABLE != 255)
 #define BTC_NODE_POWER_GATED 1
@@ -180,7 +180,7 @@ static void rxHandoverAdvance() {
           // shutting down). Re-pulse wake every other retry; harmless while it's awake.
           if ((s_pingTries & 1u) == 0u) wakePulse();
 #if BTC_NODE_POWER_GATED
-          // Do not cycle LDO2 mid-retry: it would drop 5 V once boost SHDN is on 3V3_2.
+          // Do not cycle LDO2 mid-retry: it would drop 5 V (boost SHDN is on 3V3_2).
 #endif
           sendLine("PING");
           s_rxStepAtMs = now;

@@ -42,16 +42,21 @@ issues, some are ESP32-S3 specific, and some come from this fork.
 
 ### Bluetooth
 
-- **April**: the BT companion is inert until wired (`BT_COMPANION_PINS_TODO`). Bluetooth mode
-  falls back to Web, and X double-press / MQTT `output_device=bt` are ignored (fixed in 861ca0f).
-- **April**: moved to the UM FeatherS3; the pin map, power wiring and battery reading are proposed
-  and not bench-tested.
+- **April**: the BT companion is wired and working (UART 43/44, Node sleep/wake verified 7 Dec 2026; see
+  [APRILS_SPEAKER.md](APRILS_SPEAKER.md#bt-companion)). `BT_COMPANION_PINS_TODO` is not set for this board.
+- **April**: the Node cannot be flashed through the Feather. `/set?nodeflash=1` bridges Feather IO43/IO44 to the
+  Node's UART2 (IO16/IO17), but the ESP32 ROM loader only listens on UART0 (IO1/IO3), so it fails ("No serial data
+  received") and takes WiFi/audio down for 30 s to 5 min. Flash the Node over its own USB; the PCB should route the
+  Node's UART0 + EN + IO0 to a header ([APRILS_SPEAKER_HARDWARE.md](APRILS_SPEAKER_HARDWARE.md#flashing-the-node)).
+- **April**: the PCB is not laid out yet. The current pin map, 3V3_2 power wiring (HAT, IMU, SD, Node, boost SHDN)
+  and battery readings run on the hand-wired build; open questions are listed in
+  [APRILS_SPEAKER_HARDWARE.md](APRILS_SPEAKER_HARDWARE.md#to-confirm-cain).
 - BT send connect can take ~30 s depending on the speaker.
 
 ### UI / display
 
-- **April**: the ST7789 driver uses yoRadio's shared-bus lock instead of April's old `startWrite` mutex.
-  Not yet bench-tested on April's Speaker.
+- **April**: the ST7789 driver uses yoRadio's shared-bus lock instead of April's old `startWrite` mutex
+  (running in the speaker; no problems seen on the bench).
 - **VU Label font**: L and R labels are slightly too large for the grey boxes in the Studio VU style; in the default VU style they sit slightly too high.
 - **Scrolling text during playback** is intentionally throttled in this fork to protect audio (some stations make it feel “too slow”).
 

@@ -36,8 +36,10 @@ This file is intentionally **only pending work**. Completed items are tracked in
   other widget redraws clear its slot. Replace it with proper redraw ordering.
 - **Play/pause in Bluetooth receive**: `AVRCP TOGGLE` exists on both sides
   (`btcompanion_rxAvrcpToggle()`), but no button or remote is mapped to it yet.
-- **April's FeatherS3 pins**: wire and bench-test the proposed map (BT UART 43/44, wake 7, Node
-  16/17/33), decide the amp 5 V on battery, add the FeatherS3 MAC locally, then set `BT_COMPANION_PINS_TODO 0` ([APRILS_SPEAKER.md](APRILS_SPEAKER.md)).
+- **April's PCB**: draw the schematic and lay out the board from [APRILS_SPEAKER_HARDWARE.md](APRILS_SPEAKER_HARDWARE.md)
+  and the wiring PDF (rev 4): resolve its "To confirm" list, add the Node UART0 + EN + IO0 flash header, decide the fate of
+  the broken `/set?nodeflash=1` bridge. The hand-wired pin map, 3V3_2 power wiring and Node sleep/wake are bench-verified
+  (7 Dec 2026).
 - Speed up BT send connect (can take ~30 s depending on the speaker).
 - AVRCP controls from the headphones/speaker buttons in send mode (play/pause, skip, volume).
 

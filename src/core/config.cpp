@@ -2528,7 +2528,7 @@ void Config::doSleep() {
     delay(3);
 #endif
     // If peripherals (TFT/DAC/etc) are powered from an AUX rail, turn it off.
-    // April: cut LDO2 after AMP_EN is off (once boost SHDN is on 3V3_2, this also drops 5 V).
+    // April: cut LDO2 after AMP_EN is off (boost SHDN is on 3V3_2, so this also drops 5 V).
 #if defined(LDO2_ENABLE) && (LDO2_ENABLE != 255) && !defined(YORADIO_BOARD_APRILS_SPEAKER)
       pinMode(LDO2_ENABLE, OUTPUT);
       digitalWrite(LDO2_ENABLE, LOW);

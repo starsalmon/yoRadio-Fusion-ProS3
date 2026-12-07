@@ -14,21 +14,22 @@ Radio side: `src/core/bt_companion.cpp` (`BT_COMPANION_*` in the board header). 
 
 ### Wiring
 
-| Signal | ProS3 | HiGrow (`higrow_a2dp_source`) | April's FeatherS3 (proposed) | Node ESP32 (`nodemcu32s_bt_companion`) |
+| Signal | ProS3 | HiGrow (`higrow_a2dp_source`) | April's FeatherS3[D] | Node ESP32 (`nodemcu32s_bt_companion`) |
 |--------|-------|-------------------------------|------------------------------|---------------------------------------|
 | UART radio TX -> companion RX | 43 | 39 (~1k series) | 43 | 16 |
 | UART radio RX <- companion TX | 44 | 13 (~1k series) | 44 | 17 |
-| Wake (EXT0, active high) | 38 | 38 | unused (was 7; Node is LDO2-gated) | 33 (unused on April) |
+| Wake | EXT0 active high, 38 | EXT0 active high, 38 | **7** (open-drain, shared with Node IO0): 5 ms low pulse | **IO0** (RTC_GPIO11, EXT0 active **low**; RTC pull-up + board 10 k) |
 | Companion EN (open-drain reset) | — | — | unused (EN not wired) | EN (not wired) |
-| Companion 3V3 | — | — | 3V3_2 (LDO2, GPIO39) — power-cycle is reset | 3V3 |
-| Companion IO0 (open-drain boot) | — | — | 7 (open-drain, high-Z at boot; used with LDO2 cycle for nodeflash) | IO0 |
+| Companion 3V3 | — | — | 3V3_2 (LDO2, GPIO39), on while the Feather is awake, off in its deep sleep | 3V3 |
+| Companion IO0 (open-drain boot) | — | — | 7 (same pin as the wake pulse; high-Z at boot. Held low across an LDO2 cycle = download mode, but see the flashing note in APRILS_SPEAKER.md) | IO0 |
 | I2S BCK | 41 | 17 | 17 | 26 |
 | I2S LRCK / WS | 42 | 23 | 18 | 25 |
 | I2S data (radio DOUT / companion DIN, also its DOUT in RX) | 40 | 19 | 14 | 22 |
 
 UART 115200 8N1. A series resistor (~1k) on the UART lines is recommended, as on the ProS3/HiGrow
-link. April's Feather TX is GPIO43, so the S3 ROM reset banner will briefly hit the Node's RX
-([APRILS_SPEAKER.md](APRILS_SPEAKER.md)).
+link (April's board has 100 ohm). April's Feather TX is GPIO43, so the S3 ROM reset banner will briefly hit the Node's RX;
+while 3V3_2 is on, the Feather keeps TX idle high so the Node's RX never floats
+([APRILS_SPEAKER.md](APRILS_SPEAKER.md)). April pins and power: [APRILS_SPEAKER_HARDWARE.md](APRILS_SPEAKER_HARDWARE.md).
 
 ### Commands (radio -> companion)
 
@@ -42,7 +43,7 @@ One command per line, `\n` terminated.
 | `CONNECT <name>` | `OK connect '<name>'` | TX only: scan and connect to the sink by name |
 | `DISCONNECT` | `OK disconnect` | |
 | `SR 44100\|48000` | `OK sr=<hz>` | PCM rate on the I2S lines (TX) |
-| `SLEEP` | `OK sleep` | Disconnect, deep sleep until the wake pin goes high |
+| `SLEEP` | `OK sleep` | Disconnect, deep sleep until the wake pin fires (HiGrow/ProS3: GPIO38 high; April Node: GPIO0 low, from the Feather's 5 ms GPIO7 pulse). Refuses if GPIO0 is already low |
 | `HANDOVER PROS3_RELEASED` | `OK HIGROW_ARMED` | Radio has tri-stated its I2S pins |
 | `MODE RX <name>` | `OK MODE_RX`, `BUS_HIGROW_MASTER` | A2DP sink named `<name>`, I2S master |
 | `MODE TX` | `OK MODE_TX`, `BUS_HIGROW_RELEASED` | Back to I2S slave / A2DP source |
@@ -84,5 +85,8 @@ Leaving: `MODE TX` -> `BUS_HIGROW_RELEASED` (4 s timeout) -> `SLEEP`, then the r
 
 - The companion deep-sleeps after 30 s in TX with BT not started and no UART activity
   (`AUTO_SLEEP_IDLE_MS`), and on `SLEEP`.
+- April: once asleep (after `SLEEP` or the 30 s timer) the Node stays asleep until the Feather's GPIO7 pulse. The
+  Feather `PING`s first and only pulses when there is no `PONG`; the Node then sends `READY wake=ext0`. Verified in the
+  speaker on 7 Dec 2026 ([APRILS_SPEAKER.md](APRILS_SPEAKER.md#bt-companion)).
 - The radio's own idle sleep counts Bluetooth receive as playing only while the companion reports
   streaming (see [PROS3.md](PROS3.md#power--sleep)).

@@ -61,7 +61,7 @@ void yoradio_on_setup() {
     #if defined(ARDUINO_PROS3) || defined(ARDUINO_FEATHERS3)
       #if defined(LDO2_ENABLE) && (LDO2_ENABLE != 255)
 #if defined(YORADIO_BOARD_APRILS_SPEAKER)
-        // April: LDO2 stays on while awake (Node, and boost SHDN once wired). TFT/SD are on LDO1.
+        // April: LDO2 (3V3_2) stays on while awake: HAT 3V3, IMU, SD, Node and the boost SHDN pin are all on it.
         ldo2_initOn();
         ldo2_waitBoostSettle();
         Serial.println(">>> LDO2 (3V3_2) on for awake period (off in deep sleep / nodeflash cycle) <<<");

@@ -1,4 +1,4 @@
-## April's Speaker: hardware reference for schematic and PCB (rev 6, 7 Dec 2026)
+## April's Speaker: hardware reference for schematic and PCB (rev 7, 7 Dec 2026)
 
 Current hardware and firmware, written so the schematic can be drawn and the PCB laid out from it.
 Pins come from [`boards/aprils_speaker.h`](../boards/aprils_speaker.h) (yoRadio, `main` 7035b40) and the
@@ -21,16 +21,20 @@ boost then the Node's AMS1117, fewer parts — still check the NCP167 against th
 Node EN has no connection (no net). The Node's USB is not accessible in the enclosure, so the Node is pulled out
 and flashed over its own USB.
 
-Rev 6 (same day): boost VIN is the Feather BAT pad. The MAX17048 is powered from the 5 V rail (off in sleep);
-check the breakout schematic for I2C pull-ups to that 5 V VIN. The SD module is the CE09444 (own CS pin, no
+Rev 6 (same day): boost VIN is the Feather BAT pad. The SD module is the CE09444 (own CS pin, no
 pull-up): add 10 k to 3V3_2 on the PCB. There is no PCB UART0 header (no space for extra pins). The Feather
 `/set?nodeflash=1` bridge is removed in firmware.
+
+Rev 7 (same day): the MAX17048 is the FeatherS3's **onboard** fuel gauge, powered from the battery cell
+(not a breakout, not from the 5 V rail). Cain's earlier "max is powered by the 5 V rail" referred to the
+Pirate Audio HAT's audio DAC/amp (2x MAX98357A on pins 2 + 4). The 5 V / I2C pull-up caution and that
+open item are removed.
 
 ### Parts
 
 | Ref | Part | Notes |
 |-----|------|-------|
-| U1 | Unexpected Maker FeatherS3[D] | ESP32-S3, 16 MB QSPI flash, 8 MB PSRAM, LDO1 (3V3_1) and LDO2 (3V3_2, enable IO39, onsemi NCP167BMX330TBG). The MAX17048 in use is powered from the 5 V rail (Cain, 7 Dec). |
+| U1 | Unexpected Maker FeatherS3[D] | ESP32-S3, 16 MB QSPI flash, 8 MB PSRAM, LDO1 (3V3_1) and LDO2 (3V3_2, enable IO39, onsemi NCP167BMX330TBG). Onboard MAX17048 fuel gauge is powered from the battery cell (I2C 0x36, ALRT on IO2); not a breakout, not from the 5 V rail. |
 | U2 | Node: NodeMCU-32S (ESP32-S, 38-pin) | A2DP companion, env `nodemcu32s_bt_companion`. **3V3 pin from 3V3_2** (confirmed). More efficient than boost then the Node's AMS1117, fewer parts; still check the NCP167 current rating against the total 3V3_2 load. EN is not connected. USB is not accessible in the enclosure: remove the Node to flash it. |
 | U3 | Pololu S7V8F5 (#2123, "reg09b") | 5 V step-up/step-down, Vin 2.7-11.8 V, about 1 A. Pins SHDN, VIN, GND, VOUT. SHDN: off < 0.4 V, on > 1.2 V, internal 100 k pull-up to VIN |
 | A1 | Pimoroni Pirate Audio 3W Amp HAT | ST7789 240x240, 2x MAX98357A, buttons A/B/X/Y, 40-pin header |
@@ -38,7 +42,7 @@ pull-up): add 10 k to 3V3_2 on the PCB. There is no PCB UART0 header (no space f
 | M2 | microSD SPI breakout (Core Electronics CE09444) | Confirmed. 3.3 V only. Own CS pin, no CS pull-up on the module: add R2 10 k to 3V3_2 on the PCB. |
 | R1 | 4.7 k | SHDN to GND |
 | R2 | 10 k (PCB recommendation) | SD CS pull-up to 3V3_2 (not on the current CE09444) |
-| BT1 | 1S LiPo | Feather JST. Charger on the Feather. |
+| BT1 | 1S LiPo | Feather JST. Charger and onboard MAX17048 fuel gauge on the Feather; the gauge is powered from the cell. |
 
 ### Power tree
 
@@ -57,7 +61,7 @@ BT1 LiPo ───┘      │
                    │        └─ U3 SHDN ──┬─ (direct)
                    │                     └─ R1 4.7 k ─► GND
                    │
-                   └─ BAT ─► U3 VIN ─► U3 VOUT = V5 ─► A1 pins 2 + 4 (amp rail) and the MAX17048 VIN (Cain, 7 Dec).  V5 is off whenever 3V3_2 is off.
+                   └─ BAT ─► U3 VIN ─► U3 VOUT = V5 ─► A1 pins 2 + 4 only (2x MAX98357A DAC/amp).  V5 is off whenever 3V3_2 is off.
 ```
 
 | Rail | Awake | Deep sleep | Loads |
@@ -65,7 +69,7 @@ BT1 LiPo ───┘      │
 | VBAT | on | on | Feather; U3 VIN (SHDN leakage about 10 uA per volt of VIN, about 40 uA at 4.2 V) |
 | 3V3_1 | on | on | Feather only |
 | 3V3_2 | on | **off**, IO39 held low (`gpio_hold`) | HAT 3V3, IMU, SD, Node, U3 SHDN + R1, NeoPixel |
-| V5 | on (SHDN high) | **off** (SHDN low) | HAT amps; MAX17048 VIN (Cain, 7 Dec) |
+| V5 | on (SHDN high) | **off** (SHDN low) | HAT 2x MAX98357A DAC/amp (pins 2 + 4) |
 | AMP_EN (IO3) | high while playing | held low | HAT pin 22 |
 
 - **SHDN**: 3V3_2 at 3.3 V is above the 1.2 V "on" threshold. With 3V3_2 off, R1 and the internal 100 k pull-up
@@ -97,46 +101,45 @@ One row per connection. "In sleep" is the state during Feather deep sleep. Categ
 | # | Net | From | To | Domain | In sleep | Notes |
 |---|-----|------|----|--------|----------|-------|
 | 1 | `VBAT` | U1 BAT (LiPo) | U3 VIN | VBAT 3.0-4.2 V | live | Boost input. Confirmed (Cain, 7 Dec): VIN is the Feather BAT pad, not USB 5 V. Pololu has no reverse-polarity protection. |
-| 2 | `V5` | U3 VOUT | A1 pin 2 (5V) | 5 V | OFF (SHDN low) | Amp rail. Up only while 3V3_2 is on. AMP_EN waits AMP_EN_AFTER_BOOST_MS (50 ms) after LDO2 rises. |
-| 3 | `V5` | U3 VOUT | A1 pin 4 (5V) | 5 V | OFF (SHDN low) | Second 5 V pin of the HAT. |
-| 4 | `V5` | U3 VOUT | MAX17048 VIN (the gauge Cain is using) | 5 V | OFF (SHDN low) | Confirmed (Cain, 7 Dec): the MAX17048 is powered from the 5 V rail. The IC normally runs from the cell it measures, so 5 V is likely the breakout's VIN / I2C-side supply. If that breakout has I2C pull-ups to VIN, SDA/SCL (IO8/IO9) would be pulled to 5 V, above the ESP32-S3 rating: check the breakout schematic. In sleep, 5 V is off, so the gauge's I2C side is unpowered. |
-| 5 | `3V3_2` | U1 LDO2 3V3 (header pad 13) | U3 SHDN | 3V3_2 | OFF | Direct connection. 3V3_2 high (> 1.2 V) = boost on. Works; verified by Cain 7 Dec. |
-| 6 | `SHDN_PD` | U3 SHDN | R1 (4.7 k) to GND | 3V3_2 | low | Keeps SHDN < 0.4 V when LDO2 is off (internal 100 k pull-up to VIN gives about 0.19 V at 4.2 V). Costs 0.7 mA while awake. |
-| 7 | `3V3_2` | U1 LDO2 3V3 | A1 pin 1 (3V3) | 3V3_2 | OFF | HAT logic. Both 3V3 pins (1 and 17) on 3V3_2 (confirmed, Cain 7 Dec). |
-| 8 | `3V3_2` | U1 LDO2 3V3 | A1 pin 17 (3V3) | 3V3_2 | OFF | Feeds the ST7789 logic (confirmed on 3V3_2, Cain 7 Dec). Backlight blank = pin 17 not tied. |
-| 9 | `3V3_2` | U1 LDO2 3V3 | M1 VCC | 3V3_2 | OFF | IMU. No draw in sleep. The breakout's own I2C pull-ups sit on this VCC (3V3_2). |
-| 10 | `3V3_2` | U1 LDO2 3V3 | M2 VCC (pin 1) | 3V3_2 | OFF | SD card. No draw in sleep. |
-| 11 | `3V3_2` | U1 LDO2 3V3 | U2 3V3 (pin 1) | 3V3_2 | OFF | Confirmed (Cain, 7 Dec): Node 3V3 pin from 3V3_2, not 5 V. More efficient than boost then the Node's AMS1117, and fewer parts. Still check the NCP167 current rating against the total 3V3_2 load. Power-cycling LDO2 is the only Node reset. |
-| 12 | `3V3_1` | U1 3V3 (LDO1) | (no connection) | 3V3_1 | live | Nothing external uses 3V3_1 (Cain, 7 Dec). It only runs the Feather itself. |
-| 13 | `GND` | U1 GND | A1 pins 6, 9, 14, 20, 25, 30, 34, 39 | GND | - | One common ground. |
-| 14 | `GND` | U1 GND | U2 GND (pins 14, 32, 38), M1 GND, M2 GND (pin 6), U3 GND, R1 | GND | - |  |
-| 15 | `SPI_SCK` | U1 IO36 (SCK) | A1 pin 23 (BCM11) + M2 CLK (4) | 3V3 logic | hi-Z | TFT 20 MHz (40 MHz while a screensaver runs), SD 10 MHz. Shared bus, SD_SHARE_TFT_SPI 1. 100 R series on SD lines recommended. |
-| 16 | `SPI_MOSI` | U1 IO35 (MOSI) | A1 pin 19 (BCM10) + M2 MOSI (3) | 3V3 logic | hi-Z | Shared. |
-| 17 | `SPI_MISO` | M2 MISO (5) | U1 IO37 (MISO) | 3V3 logic | hi-Z | The HAT does not use MISO. |
-| 18 | `TFT_CS` | U1 IO38 | A1 pin 26 (BCM7, CE1) | 3V3 logic | hi-Z | TFT_CS. Driven HIGH at boot, no external pull-up in firmware. |
-| 19 | `TFT_DC` | U1 IO33 | A1 pin 21 (BCM9) | 3V3 logic | hi-Z | TFT_DC. TFT_RST -1: the HAT has no reset line. |
-| 20 | `BL_PWM` | U1 IO10 | A1 pin 33 (BCM13) | 3V3 logic | hi-Z | BRIGHTNESS_PIN, LEDC PWM. Set to 0 before sleep. |
-| 21 | `SD_CS` | U1 IO1 | M2 CS (2) | 3V3 logic | hi-Z | SDC_CS. Driven HIGH at boot (SD park). CE09444 confirmed: own CS pin, no pull-up on the module. PCB: add R2 10 k to 3V3_2 so CS cannot float if the Feather pad is hi-Z. |
-| 22 | `SD_CS_PU` | M2 CS (2) / SD_CS | R2 (10 k) to 3V3_2 | 3V3_2 | OFF with 3V3_2 | PCB recommendation, not in the current build. Do not pull CS up to 3V3_1 or 5 V. |
-| 23 | `I2S_BCLK` | U1 IO17 | A1 pin 12 (BCM18) + U2 IO26 (pin 10) | 3V3 logic | hi-Z | Shared with the Node: only one side drives, the other is high-Z. 100 R series already on the board. |
-| 24 | `I2S_LRC` | U1 IO18 | A1 pin 35 (BCM19) + U2 IO25 (pin 9) | 3V3 logic | hi-Z | LRCK / WS. |
-| 25 | `I2S_DATA` | U1 IO14 | A1 pin 40 (BCM21) + U2 IO22 (pin 36) | 3V3 logic | hi-Z | No MCLK (MAX98357A). Node: data in for BT send, data out while it is I2S master (BT receive). |
-| 26 | `AMP_EN` | U1 IO3 | A1 pin 22 (BCM25) | 3V3 logic | held LOW | Active high 3.3 V logic, NOT a power pin. Amp on after I2S runs, off before I2S stops and before sleep. IO3 is a JTAG-source strap (eFuse not set). 1 k pulldown OK. |
-| 27 | `BTN_A` | A1 pin 29 (BCM5) | U1 IO5 | 3V3 logic | RTC pull-up, wakes | BTN_LEFT. Active low. Hold ~2 s on the player screen = deep sleep. ext1 any-low wake. |
-| 28 | `BTN_B` | A1 pin 31 (BCM6) | U1 IO6 | 3V3 logic | RTC pull-up, wakes | BTN_RIGHT. |
-| 29 | `BTN_X` | A1 pin 36 (BCM16) | U1 IO12 | 3V3 logic | RTC pull-up, wakes | BTN_CENTER. |
-| 30 | `BTN_Y` | A1 pin 18 (BCM24) | U1 IO11 | 3V3 logic | RTC pull-up, wakes | BTN_MODE. Older HATs use pin 38 (BCM20). |
-| 31 | `I2C_SDA` | U1 IO8 | M1 SDA (+ on-board MAX17048) | 3V3 logic | hi-Z | Wire, 400 kHz. IMU pull-ups are on its VCC (3V3_2); no extra pull-ups were added on the board. Shared with the MAX17048 (0x36). CAUTION: if the gauge breakout has pull-ups to its 5 V VIN, SDA/SCL would be at 5 V (above the S3 rating) while 5 V is on. Check the breakout schematic. |
-| 32 | `I2C_SCL` | U1 IO9 | M1 SCL (+ on-board MAX17048) | 3V3 logic | hi-Z | Same bus as the fuel gauge (0x36); IMU 0x68. In sleep, 5 V is off so the gauge I2C side is unpowered; firmware must not touch it then (see PCB notes). |
-| 33 | `BT_UART_TX` | U1 IO43 (UART1 TX) | U2 IO16 (RX, pin 27) | 3V3 logic | hi-Z (parked) | 115200 8N1. Idles HIGH while LDO2 is on (7035b40); parked hi-Z just before LDO2 goes off. The S3 ROM prints a junk burst here at every reset. |
-| 34 | `BT_UART_RX` | U2 IO17 (TX, pin 28) | U1 IO44 (UART1 RX) | 3V3 logic | n/a | Node replies: PONG, READY wake=<ext0/boot>, OK sleep, STATUS ... |
-| 35 | `NODE_IO0` | U1 IO7 (open-drain) | U2 IO0 (pin 25, RTC_GPIO11) | 3V3 logic | hi-Z | Wake: low for 5 ms then release (APRIL_NODE_WAKE_PULSE_MS), Node ext0 active low. Verified 7 Dec (READY wake=ext0). Never hold low across a Node reset: that is download mode. Node needs a ~10 k pull-up to 3V3_2 on IO0. |
-| 36 | `(on-board)` | U1 IO2 | MAX17048 ALRT | - | - | BATTERY_INT, input pull-up. Not a header pin, not an ADC. The gauge itself is powered from 5 V (off in sleep). |
-| 37 | `(on-board)` | U1 IO34 | VBUS sense | - | - | CHARGE_SENSE_PIN, USB present. |
-| 38 | `(on-board)` | U1 IO39 | LDO2 enable (NCP167BMX330TBG) | - | held LOW | Pad-held low through deep sleep (gpio_hold). |
-| 39 | `(on-board)` | U1 IO40 | RGB NeoPixel data | 3V3_2 | dark | The NeoPixel is powered from LDO2: dark in sleep. |
-| 40 | `(on-board)` | U1 IO41 | BGS12WN6 RF switch | - | - | HIGH = u.FL, LOW = chip antenna. APRIL_USE_EXTERNAL_ANTENNA 1. |
-| 41 | `(on-board)` | U1 IO13 / IO4 | blue LED / ambient light sensor | - | - | Unused by firmware (BH1750_ENABLE 0). |
+| 2 | `V5` | U3 VOUT | A1 pin 2 (5V) | 5 V | OFF (SHDN low) | Amp rail for the Pirate Audio HAT's 2x MAX98357A I2S DAC/amp. Up only while 3V3_2 is on. AMP_EN waits AMP_EN_AFTER_BOOST_MS (50 ms) after LDO2 rises. |
+| 3 | `V5` | U3 VOUT | A1 pin 4 (5V) | 5 V | OFF (SHDN low) | Second 5 V pin of the HAT (same 2x MAX98357A rail). |
+| 4 | `3V3_2` | U1 LDO2 3V3 (header pad 13) | U3 SHDN | 3V3_2 | OFF | Direct connection. 3V3_2 high (> 1.2 V) = boost on. Works; verified by Cain 7 Dec. |
+| 5 | `SHDN_PD` | U3 SHDN | R1 (4.7 k) to GND | 3V3_2 | low | Keeps SHDN < 0.4 V when LDO2 is off (internal 100 k pull-up to VIN gives about 0.19 V at 4.2 V). Costs 0.7 mA while awake. |
+| 6 | `3V3_2` | U1 LDO2 3V3 | A1 pin 1 (3V3) | 3V3_2 | OFF | HAT logic. Both 3V3 pins (1 and 17) on 3V3_2 (confirmed, Cain 7 Dec). |
+| 7 | `3V3_2` | U1 LDO2 3V3 | A1 pin 17 (3V3) | 3V3_2 | OFF | Feeds the ST7789 logic (confirmed on 3V3_2, Cain 7 Dec). Backlight blank = pin 17 not tied. |
+| 8 | `3V3_2` | U1 LDO2 3V3 | M1 VCC | 3V3_2 | OFF | IMU. No draw in sleep. The breakout's own I2C pull-ups sit on this VCC (3V3_2). |
+| 9 | `3V3_2` | U1 LDO2 3V3 | M2 VCC (pin 1) | 3V3_2 | OFF | SD card. No draw in sleep. |
+| 10 | `3V3_2` | U1 LDO2 3V3 | U2 3V3 (pin 1) | 3V3_2 | OFF | Confirmed (Cain, 7 Dec): Node 3V3 pin from 3V3_2, not 5 V. More efficient than boost then the Node's AMS1117, and fewer parts. Still check the NCP167 current rating against the total 3V3_2 load. Power-cycling LDO2 is the only Node reset. |
+| 11 | `3V3_1` | U1 3V3 (LDO1) | (no connection) | 3V3_1 | live | Nothing external uses 3V3_1 (Cain, 7 Dec). It only runs the Feather itself. |
+| 12 | `GND` | U1 GND | A1 pins 6, 9, 14, 20, 25, 30, 34, 39 | GND | - | One common ground. |
+| 13 | `GND` | U1 GND | U2 GND (pins 14, 32, 38), M1 GND, M2 GND (pin 6), U3 GND, R1 | GND | - |  |
+| 14 | `SPI_SCK` | U1 IO36 (SCK) | A1 pin 23 (BCM11) + M2 CLK (4) | 3V3 logic | hi-Z | TFT 20 MHz (40 MHz while a screensaver runs), SD 10 MHz. Shared bus, SD_SHARE_TFT_SPI 1. 100 R series on SD lines recommended. |
+| 15 | `SPI_MOSI` | U1 IO35 (MOSI) | A1 pin 19 (BCM10) + M2 MOSI (3) | 3V3 logic | hi-Z | Shared. |
+| 16 | `SPI_MISO` | M2 MISO (5) | U1 IO37 (MISO) | 3V3 logic | hi-Z | The HAT does not use MISO. |
+| 17 | `TFT_CS` | U1 IO38 | A1 pin 26 (BCM7, CE1) | 3V3 logic | hi-Z | TFT_CS. Driven HIGH at boot, no external pull-up in firmware. |
+| 18 | `TFT_DC` | U1 IO33 | A1 pin 21 (BCM9) | 3V3 logic | hi-Z | TFT_DC. TFT_RST -1: the HAT has no reset line. |
+| 19 | `BL_PWM` | U1 IO10 | A1 pin 33 (BCM13) | 3V3 logic | hi-Z | BRIGHTNESS_PIN, LEDC PWM. Set to 0 before sleep. |
+| 20 | `SD_CS` | U1 IO1 | M2 CS (2) | 3V3 logic | hi-Z | SDC_CS. Driven HIGH at boot (SD park). CE09444 confirmed: own CS pin, no pull-up on the module. PCB: add R2 10 k to 3V3_2 so CS cannot float if the Feather pad is hi-Z. |
+| 21 | `SD_CS_PU` | M2 CS (2) / SD_CS | R2 (10 k) to 3V3_2 | 3V3_2 | OFF with 3V3_2 | PCB recommendation, not in the current build. Do not pull CS up to 3V3_1 or 5 V. |
+| 22 | `I2S_BCLK` | U1 IO17 | A1 pin 12 (BCM18) + U2 IO26 (pin 10) | 3V3 logic | hi-Z | Shared with the Node: only one side drives, the other is high-Z. 100 R series already on the board. |
+| 23 | `I2S_LRC` | U1 IO18 | A1 pin 35 (BCM19) + U2 IO25 (pin 9) | 3V3 logic | hi-Z | LRCK / WS. |
+| 24 | `I2S_DATA` | U1 IO14 | A1 pin 40 (BCM21) + U2 IO22 (pin 36) | 3V3 logic | hi-Z | No MCLK (MAX98357A). Node: data in for BT send, data out while it is I2S master (BT receive). |
+| 25 | `AMP_EN` | U1 IO3 | A1 pin 22 (BCM25) | 3V3 logic | held LOW | Active high 3.3 V logic, NOT a power pin. Amp on after I2S runs, off before I2S stops and before sleep. IO3 is a JTAG-source strap (eFuse not set). 1 k pulldown OK. |
+| 26 | `BTN_A` | A1 pin 29 (BCM5) | U1 IO5 | 3V3 logic | RTC pull-up, wakes | BTN_LEFT. Active low. Hold ~2 s on the player screen = deep sleep. ext1 any-low wake. |
+| 27 | `BTN_B` | A1 pin 31 (BCM6) | U1 IO6 | 3V3 logic | RTC pull-up, wakes | BTN_RIGHT. |
+| 28 | `BTN_X` | A1 pin 36 (BCM16) | U1 IO12 | 3V3 logic | RTC pull-up, wakes | BTN_CENTER. |
+| 29 | `BTN_Y` | A1 pin 18 (BCM24) | U1 IO11 | 3V3 logic | RTC pull-up, wakes | BTN_MODE. Older HATs use pin 38 (BCM20). |
+| 30 | `I2C_SDA` | U1 IO8 | M1 SDA (+ on-board MAX17048) | 3V3 logic | hi-Z | Wire, 400 kHz. IMU pull-ups are on its VCC (3V3_2); no extra pull-ups were added on the board. Shared with the Feather's onboard MAX17048 (0x36), which is powered from the battery cell. |
+| 31 | `I2C_SCL` | U1 IO9 | M1 SCL (+ on-board MAX17048) | 3V3 logic | hi-Z | Same bus as the onboard fuel gauge (0x36); IMU 0x68. The gauge stays cell-powered in sleep; firmware puts it into its own sleep over I2C (battery_prepare_for_deepsleep) before LDO2 drops, and must not touch the bus in deep sleep. |
+| 32 | `BT_UART_TX` | U1 IO43 (UART1 TX) | U2 IO16 (RX, pin 27) | 3V3 logic | hi-Z (parked) | 115200 8N1. Idles HIGH while LDO2 is on (7035b40); parked hi-Z just before LDO2 goes off. The S3 ROM prints a junk burst here at every reset. |
+| 33 | `BT_UART_RX` | U2 IO17 (TX, pin 28) | U1 IO44 (UART1 RX) | 3V3 logic | n/a | Node replies: PONG, READY wake=<ext0/boot>, OK sleep, STATUS ... |
+| 34 | `NODE_IO0` | U1 IO7 (open-drain) | U2 IO0 (pin 25, RTC_GPIO11) | 3V3 logic | hi-Z | Wake: low for 5 ms then release (APRIL_NODE_WAKE_PULSE_MS), Node ext0 active low. Verified 7 Dec (READY wake=ext0). Never hold low across a Node reset: that is download mode. Node needs a ~10 k pull-up to 3V3_2 on IO0. |
+| 35 | `(on-board)` | U1 IO2 | MAX17048 ALRT | - | - | BATTERY_INT, input pull-up. Not a header pin, not an ADC. The gauge is the Feather's onboard MAX17048, powered from the LiPo cell (always on with the battery). |
+| 36 | `(on-board)` | U1 IO34 | VBUS sense | - | - | CHARGE_SENSE_PIN, USB present. |
+| 37 | `(on-board)` | U1 IO39 | LDO2 enable (NCP167BMX330TBG) | - | held LOW | Pad-held low through deep sleep (gpio_hold). |
+| 38 | `(on-board)` | U1 IO40 | RGB NeoPixel data | 3V3_2 | dark | The NeoPixel is powered from LDO2: dark in sleep. |
+| 39 | `(on-board)` | U1 IO41 | BGS12WN6 RF switch | - | - | HIGH = u.FL, LOW = chip antenna. APRIL_USE_EXTERNAL_ANTENNA 1. |
+| 40 | `(on-board)` | U1 IO13 / IO4 | blue LED / ambient light sensor | - | - | Unused by firmware (BH1750_ENABLE 0). |
 <!-- NETLIST:END -->
 
 ### Flashing the Node
@@ -170,13 +173,12 @@ One row per connection. "In sleep" is the state during Feather deep sleep. Categ
    Node's USB in while it is installed (it can back-feed 3V3_2).
 7. **UART and I2S**: 100 ohm series on each line (already on the current build). TX idles high while awake. No pull-ups
    to 3V3_1 on the link lines.
-8. **I2C** (IO8/IO9, shared with the MAX17048). The IMU breakout has its own pull-ups on VCC (3V3_2). The MAX17048
-   is powered from the 5 V rail (Cain, 7 Dec), which is off in sleep, so the gauge's I2C side is unpowered then.
-   The IC normally runs from the cell it measures, so 5 V is likely the breakout's VIN / I2C-side supply. **If that
-   breakout has I2C pull-ups to VIN, SDA/SCL would be at 5 V while the boost is on, which is above the ESP32-S3
-   rating.** Check the breakout schematic (and whether this is a breakout or the Feather's onboard chip). Firmware:
-   `battery_prepare_for_deepsleep()` talks to the gauge over I2C while 5 V is still up, then the CPU sleeps (no
-   further access); wake is a full reboot and `battery_init()` runs after `ldo2_initOn()` / `ldo2_waitBoostSettle()`.
+8. **I2C** (IO8/IO9, shared with the Feather's onboard MAX17048 at 0x36). The IMU breakout has its own pull-ups
+   on VCC (3V3_2); no extra pull-ups were added on any rail. The MAX17048 is the FeatherS3's onboard fuel gauge,
+   powered from the battery cell (not a breakout, not from the 5 V rail), so it stays up with the battery.
+   Firmware: `battery_prepare_for_deepsleep()` puts the gauge into its own sleep over I2C before LDO2 / 5 V drop,
+   then the CPU sleeps (no further bus access); wake is a full reboot and `battery_init()` runs after
+   `ldo2_initOn()` / `ldo2_waitBoostSettle()`.
 9. **SD / SPI**: CE09444 confirmed (own CS pin, no pull-up on the module). Add **R2 10 k to 3V3_2** on the PCB, plus
    100 ohm series on CLK/MOSI/MISO/CS. TFT and SD share SCK/MOSI/MISO.
 10. **Buttons**: active low, firmware enables internal pull-ups and keeps the RTC pull-ups powered in sleep. Do not
@@ -191,14 +193,14 @@ One row per connection. "In sleep" is the state during Feather deep sleep. Categ
 
 1. **Boost VIN** is the Feather BAT pad, not USB 5 V. The module in these docs is the Pololu S7V8F5 (#2123, "reg09b").
 2. **Node supply:** 3V3_2 into the Node **3V3** pin (not 5 V). More efficient than boost then the Node's AMS1117, and
-   fewer parts. Still check the NCP167 current rating against the total 3V3_2 load (open item 3 below).
+   fewer parts. Still check the NCP167 current rating against the total 3V3_2 load (open item 2 below).
 3. **HAT 3V3:** pins 1 and 17 are both on 3V3_2.
 4. **I2C:** no extra pull-ups were added on any rail. The IMU breakout has its own on its VCC, which is 3V3_2.
 5. **Node flashing:** USB is not accessible in the enclosure. The Node is removed and flashed over its own USB. Do
    not plug USB in while the Node is installed. There is no PCB UART0 header (no space for extra pins) and no EN net.
    `/set?nodeflash=1` has been removed from the April firmware.
-6. **MAX17048** is powered from the **5 V rail**, which is off in sleep, so the gauge's I2C side is unpowered then.
-   See the open item on I2C pull-ups to that 5 V VIN.
+6. **MAX17048** is the FeatherS3's **onboard** fuel gauge, powered from the LiPo cell (not a breakout, not from
+   the 5 V rail). The 5 V boost rail feeds only the Pirate Audio HAT's 2x MAX98357A I2S DAC/amp (pins 2 + 4).
 7. **SD module** is the Core Electronics CE09444: it has its own CS pin and no CS pull-up. Add a 10 k pull-up to
    3V3_2 on the PCB (R2).
 
@@ -206,14 +208,11 @@ One row per connection. "In sleep" is the state during Feather deep sleep. Categ
 
 1. Button pull-ups: firmware assumes none external (`config.cpp`: "Buttons have no external pull-ups"). 3V3_2 is off in
    sleep and A still wakes it, which points at the internal/RTC pull-ups, but check the HAT schematic.
-2. MAX17048 breakout schematic: if its I2C pull-ups go to the 5 V VIN, SDA/SCL (IO8/IO9, shared with the IMU) would be
-   at 5 V while the boost is on, which is above the ESP32-S3 rating. Check the schematic (and whether this is a
-   breakout or the Feather's onboard chip).
-3. LDO2 load and heat (note 4): check the NCP167 (700 mA) against the total 3V3_2 load, including the Node.
-4. The "3V3_2 LED caveat" (note 11): I read it as LEDs on 3V3_2 being lit while awake and dark in sleep. Correct me if
+2. LDO2 load and heat (note 4): check the NCP167 (700 mA) against the total 3V3_2 load, including the Node.
+3. The "3V3_2 LED caveat" (note 11): I read it as LEDs on 3V3_2 being lit while awake and dark in sleep. Correct me if
    you meant something else.
-5. Boost start-up: is V5 up within 50 ms of 3V3_2 rising? If not raise `AMP_EN_AFTER_BOOST_MS`.
-6. Feather header physical order on the PDF page 3 is carried from rev 3 (UM KiCad symbol): re-check against the footprint.
+4. Boost start-up: is V5 up within 50 ms of 3V3_2 rising? If not raise `AMP_EN_AFTER_BOOST_MS`.
+5. Feather header physical order on the PDF page 3 is carried from rev 3 (UM KiCad symbol): re-check against the footprint.
 
 ### Regenerating the PDF and net list
 

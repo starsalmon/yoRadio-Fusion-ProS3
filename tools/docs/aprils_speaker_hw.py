@@ -1,4 +1,4 @@
-"""April's Speaker: single source of truth for the hardware docs (rev 6, 7 Dec 2026).
+"""April's Speaker: single source of truth for the hardware docs (rev 7, 7 Dec 2026).
 
 Everything in docs/aprils-speaker-wiring.pdf, docs/hardware/aprils-speaker-netlist.csv and the net
 list table in docs/APRILS_SPEAKER_HARDWARE.md is generated from this file by
@@ -6,14 +6,14 @@ tools/docs/make_aprils_wiring_pdf.py. Pins come from boards/aprils_speaker.h (yo
 include/options.h (Node, COMPANION_BOARD_NODEMCU32S block), not from memory. Edit here, regenerate.
 """
 
-REV = "rev 6"
+REV = "rev 7"
 DATE = "7 Dec 2026"
-FW_REF = "yoRadio-Fusion-ProS3 cursor/april-docs-pcb (pins from main 7035b40; nodeflash removed). env aprils-speaker, boards/aprils_speaker.h"
+FW_REF = "yoRadio-Fusion-ProS3 cursor/april-docs-pcb fa0883a (pins from main 7035b40; nodeflash removed). env aprils-speaker, boards/aprils_speaker.h"
 NODE_REF = "BT-A2DP-Source-HiGrow cursor/april-node-sleep-wake cad291e (include/options.h, env nodemcu32s_bt_companion)"
 
 # ---- reference designators -------------------------------------------------------------------
 PARTS = [
-    ("U1", "Unexpected Maker FeatherS3[D]", "ESP32-S3, 16 MB QSPI flash, 8 MB QSPI PSRAM, USB-C, LiPo JST, 2 LDOs (LDO1 = 3V3_1, LDO2 = 3V3_2, EN = IO39). The MAX17048 in use is powered from the 5 V rail (Cain, 7 Dec); see the V5 net and the I2C caution."),
+    ("U1", "Unexpected Maker FeatherS3[D]", "ESP32-S3, 16 MB QSPI flash, 8 MB QSPI PSRAM, USB-C, LiPo JST, 2 LDOs (LDO1 = 3V3_1, LDO2 = 3V3_2, EN = IO39). Onboard MAX17048 fuel gauge is powered from the battery cell (I2C 0x36, ALRT on IO2); not a breakout, not from the 5 V rail."),
     ("U2", "Node: NodeMCU-32S (ESP32-S, 38-pin)", "Classic-BT A2DP companion, firmware BT-A2DP-Source-HiGrow env nodemcu32s_bt_companion. 3V3 pin fed from 3V3_2 (confirmed; more efficient than boost then AMS1117, fewer parts). EN is not connected. USB not accessible in the enclosure: remove the Node to flash it."),
     ("U3", "Pololu S7V8F5 (#2123, 'reg09b')", "5 V step-up/step-down, Vin 2.7-11.8 V, about 1 A. Pins SHDN, VIN, GND, VOUT. SHDN: off < 0.4 V, on > 1.2 V, internal 100 k pull-up to VIN"),
     ("A1", "Pimoroni Pirate Audio 3W Amp HAT", "40-pin Pi header: ST7789 240x240 SPI LCD, 2x MAX98357A I2S DAC/amp, buttons A/B/X/Y, amp enable on pin 22"),
@@ -21,7 +21,7 @@ PARTS = [
     ("M2", "microSD SPI breakout (Core Electronics CE09444)", "Confirmed. 3.3 V only, no regulator or level shifter. Pins VCC, CS, MOSI, CLK, MISO, GND. Has its own CS pin, no CS pull-up on the module: add R2 10 k to 3V3_2 on the PCB."),
     ("R1", "4.7 k resistor", "SHDN pulldown: Pololu SHDN to GND, so SHDN is low whenever 3V3_2 is off"),
     ("R2", "10 k resistor (PCB recommendation)", "SD CS pull-up to 3V3_2. Not on the current CE09444; the module has a CS pin but no pull-up."),
-    ("BT1", "1S LiPo", "On the FeatherS3[D] JST. The charger is on the Feather. The MAX17048 in use is powered from the 5 V rail (Cain, 7 Dec)."),
+    ("BT1", "1S LiPo", "On the FeatherS3[D] JST. The charger and the onboard MAX17048 fuel gauge are on the Feather; the gauge is powered from the cell."),
 ]
 
 # ---- nets (one row per connection) -----------------------------------------------------------
@@ -32,10 +32,8 @@ NETS = [
  dict(cat="power", net="VBAT", frm="U1 BAT (LiPo)", to="U3 VIN", dom="VBAT 3.0-4.2 V", sleep="live",
       note="Boost input. Confirmed (Cain, 7 Dec): VIN is the Feather BAT pad, not USB 5 V. Pololu has no reverse-polarity protection."),
  dict(cat="power", net="V5", frm="U3 VOUT", to="A1 pin 2 (5V)", dom="5 V", sleep="OFF (SHDN low)",
-      note="Amp rail. Up only while 3V3_2 is on. AMP_EN waits AMP_EN_AFTER_BOOST_MS (50 ms) after LDO2 rises."),
- dict(cat="power", net="V5", frm="U3 VOUT", to="A1 pin 4 (5V)", dom="5 V", sleep="OFF (SHDN low)", note="Second 5 V pin of the HAT."),
- dict(cat="power", net="V5", frm="U3 VOUT", to="MAX17048 VIN (the gauge Cain is using)", dom="5 V", sleep="OFF (SHDN low)",
-      note="Confirmed (Cain, 7 Dec): the MAX17048 is powered from the 5 V rail. The IC normally runs from the cell it measures, so 5 V is likely the breakout's VIN / I2C-side supply. If that breakout has I2C pull-ups to VIN, SDA/SCL (IO8/IO9) would be pulled to 5 V, above the ESP32-S3 rating: check the breakout schematic. In sleep, 5 V is off, so the gauge's I2C side is unpowered."),
+      note="Amp rail for the Pirate Audio HAT's 2x MAX98357A I2S DAC/amp. Up only while 3V3_2 is on. AMP_EN waits AMP_EN_AFTER_BOOST_MS (50 ms) after LDO2 rises."),
+ dict(cat="power", net="V5", frm="U3 VOUT", to="A1 pin 4 (5V)", dom="5 V", sleep="OFF (SHDN low)", note="Second 5 V pin of the HAT (same 2x MAX98357A rail)."),
  dict(cat="power", net="3V3_2", frm="U1 LDO2 3V3 (header pad 13)", to="U3 SHDN", dom="3V3_2", sleep="OFF",
       note="Direct connection. 3V3_2 high (> 1.2 V) = boost on. Works; verified by Cain 7 Dec."),
  dict(cat="power", net="SHDN_PD", frm="U3 SHDN", to="R1 (4.7 k) to GND", dom="3V3_2", sleep="low",
@@ -76,8 +74,8 @@ NETS = [
  dict(cat="btn", net="BTN_X", frm="A1 pin 36 (BCM16)", to="U1 IO12", dom="3V3 logic", sleep="RTC pull-up, wakes", note="BTN_CENTER."),
  dict(cat="btn", net="BTN_Y", frm="A1 pin 18 (BCM24)", to="U1 IO11", dom="3V3 logic", sleep="RTC pull-up, wakes", note="BTN_MODE. Older HATs use pin 38 (BCM20)."),
  # ---- I2C
- dict(cat="ctrl", net="I2C_SDA", frm="U1 IO8", to="M1 SDA (+ on-board MAX17048)", dom="3V3 logic", sleep="hi-Z", note="Wire, 400 kHz. IMU pull-ups are on its VCC (3V3_2); no extra pull-ups were added on the board. Shared with the MAX17048 (0x36). CAUTION: if the gauge breakout has pull-ups to its 5 V VIN, SDA/SCL would be at 5 V (above the S3 rating) while 5 V is on. Check the breakout schematic."),
- dict(cat="ctrl", net="I2C_SCL", frm="U1 IO9", to="M1 SCL (+ on-board MAX17048)", dom="3V3 logic", sleep="hi-Z", note="Same bus as the fuel gauge (0x36); IMU 0x68. In sleep, 5 V is off so the gauge I2C side is unpowered; firmware must not touch it then (see PCB notes)."),
+ dict(cat="ctrl", net="I2C_SDA", frm="U1 IO8", to="M1 SDA (+ on-board MAX17048)", dom="3V3 logic", sleep="hi-Z", note="Wire, 400 kHz. IMU pull-ups are on its VCC (3V3_2); no extra pull-ups were added on the board. Shared with the Feather's onboard MAX17048 (0x36), which is powered from the battery cell."),
+ dict(cat="ctrl", net="I2C_SCL", frm="U1 IO9", to="M1 SCL (+ on-board MAX17048)", dom="3V3 logic", sleep="hi-Z", note="Same bus as the onboard fuel gauge (0x36); IMU 0x68. The gauge stays cell-powered in sleep; firmware puts it into its own sleep over I2C (battery_prepare_for_deepsleep) before LDO2 drops, and must not touch the bus in deep sleep."),
  # ---- Node link
  dict(cat="bt", net="BT_UART_TX", frm="U1 IO43 (UART1 TX)", to="U2 IO16 (RX, pin 27)", dom="3V3 logic", sleep="hi-Z (parked)",
       note="115200 8N1. Idles HIGH while LDO2 is on (7035b40); parked hi-Z just before LDO2 goes off. The S3 ROM prints a junk burst here at every reset."),
@@ -88,7 +86,7 @@ NETS = [
  # Node EN (pin 2) has no net. There is no PCB UART0 flash header (no space for extra pins);
  # the Node is removed from the enclosure and flashed over its own USB.
  # ---- on-board fixed
- dict(cat="onboard", net="(on-board)", frm="U1 IO2", to="MAX17048 ALRT", dom="-", sleep="-", note="BATTERY_INT, input pull-up. Not a header pin, not an ADC. The gauge itself is powered from 5 V (off in sleep)."),
+ dict(cat="onboard", net="(on-board)", frm="U1 IO2", to="MAX17048 ALRT", dom="-", sleep="-", note="BATTERY_INT, input pull-up. Not a header pin, not an ADC. The gauge is the Feather's onboard MAX17048, powered from the LiPo cell (always on with the battery)."),
  dict(cat="onboard", net="(on-board)", frm="U1 IO34", to="VBUS sense", dom="-", sleep="-", note="CHARGE_SENSE_PIN, USB present."),
  dict(cat="onboard", net="(on-board)", frm="U1 IO39", to="LDO2 enable (NCP167BMX330TBG)", dom="-", sleep="held LOW", note="Pad-held low through deep sleep (gpio_hold)."),
  dict(cat="onboard", net="(on-board)", frm="U1 IO40", to="RGB NeoPixel data", dom="3V3_2", sleep="dark", note="The NeoPixel is powered from LDO2: dark in sleep."),
@@ -103,12 +101,11 @@ CONFIRMED = [
  "HAT 3V3 pins 1 and 17 are both on 3V3_2.",
  "I2C: no extra pull-ups were added on any rail. The IMU breakout has its own on its VCC (3V3_2).",
  "Node USB is not accessible in the enclosure; the Node is removed and flashed over its own USB. Do not plug USB in while the Node is installed. There is no PCB UART0 header (no space for extra pins) and no EN net. The Feather /set?nodeflash=1 bridge is removed in firmware.",
- "MAX17048 is powered from the 5 V rail (Cain, 7 Dec), which is off in sleep, so the gauge's I2C side is unpowered then. The IC normally runs from the cell it measures, so 5 V is likely the breakout's VIN / I2C-side supply — see the open item on pull-ups.",
+ "MAX17048 is the FeatherS3's onboard fuel gauge, powered from the LiPo cell (not a breakout, not from the 5 V rail). The 5 V boost rail feeds only the Pirate Audio HAT's 2x MAX98357A I2S DAC/amp (pins 2 + 4).",
  "SD module is the Core Electronics CE09444: it has its own CS pin and no CS pull-up. Add a 10 k pull-up to 3V3_2 on the PCB (R2).",
 ]
 CONFIRM = [
  "Button pull-ups: firmware assumes none external (config.cpp: 'Buttons have no external pull-ups', BTN_INTERNALPULLUP, RTC pull-ups kept on in sleep). 3V3_2 is off in sleep and A still wakes it, which points at the internal pull-ups, but check the HAT schematic before copying any pull-up into the PCB.",
- "MAX17048 breakout schematic: if its I2C pull-ups go to the 5 V VIN, SDA/SCL (IO8/IO9, shared with the IMU) would be at 5 V while the boost is on, which is above the ESP32-S3 rating. Check the schematic (and whether this is a breakout or the Feather's onboard chip).",
  "LDO2 load and heat: 3V3_2 now carries the Node (80-150 mA idle, 250-400 mA BT peaks), the HAT logic and backlight, SD (up to about 100 mA), IMU, NeoPixel and the 0.7 mA SHDN pulldown. These are estimates; check the NCP167 datasheet (700 mA, dropout and thermal at Vin 5 V from USB) before relying on it.",
  "'3V3_2 LED caveat': I read it as: any LED on 3V3_2 (Feather NeoPixel, Node power LED, breakout LEDs) is lit all the time the Feather is awake, including while the Node is deep-asleep, and is dark in sleep so it cannot show charge/sleep state. Tell me if you meant something else.",
  "Boost start-up: AMP_EN waits 50 ms after LDO2 rises. Check on a scope that V5 is up by then; if not, raise AMP_EN_AFTER_BOOST_MS.",

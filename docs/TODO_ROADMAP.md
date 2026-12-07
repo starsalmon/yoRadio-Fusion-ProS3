@@ -37,7 +37,7 @@ This file is intentionally **only pending work**. Completed items are tracked in
 - **Play/pause in Bluetooth receive**: `AVRCP TOGGLE` exists on both sides
   (`btcompanion_rxAvrcpToggle()`), but no button or remote is mapped to it yet.
 - **April's PCB**: draw the schematic and lay out the board from [APRILS_SPEAKER_HARDWARE.md](APRILS_SPEAKER_HARDWARE.md)
-  and the wiring PDF (rev 6): resolve its "Still to confirm" list (including the MAX17048 5 V I2C pull-up check). The
+  and the wiring PDF (rev 7): resolve its "Still to confirm" list. The
   hand-wired pin map, 3V3_2 power wiring (HAT 1+17, IMU, SD, Node 3V3, boost SHDN) and Node sleep/wake are bench-verified
   (7 Dec 2026). The Node is pulled out and flashed over its own USB; there is no PCB UART0 header, and
   `/set?nodeflash=1` has been removed from the April firmware.

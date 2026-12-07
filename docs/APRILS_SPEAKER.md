@@ -6,7 +6,7 @@ Moved here from the `aprils-speaker` repo (frozen; last commit there e470f33, wh
 Waveshare ESP32-S3-Zero). The speaker uses an **Unexpected Maker FeatherS3[D]**. The pin map below is
 what the firmware drives and is running in the speaker (7 Dec 2026); the PCB is not laid out yet. For the
 schematic and PCB work use [APRILS_SPEAKER_HARDWARE.md](APRILS_SPEAKER_HARDWARE.md) (power tree, net list,
-PCB notes, confirmed and still-open items) and the wiring PDF [aprils-speaker-wiring.pdf](aprils-speaker-wiring.pdf) (rev 6).
+PCB notes, confirmed and still-open items) and the wiring PDF [aprils-speaker-wiring.pdf](aprils-speaker-wiring.pdf) (rev 7).
 
 ### Hardware
 
@@ -17,8 +17,8 @@ PCB notes, confirmed and still-open items) and the wiring PDF [aprils-speaker-wi
 | microSD | Core Electronics CE09444 on the display's SPI bus (SD park design, as on the ProS3). VCC from **3V3_2**. Own CS pin, no pull-up on the module: add 10 k to 3V3_2 on the PCB. |
 | IMU | MPU6050 breakout on I2C (SDA 8 / SCL 9, shared with the MAX17048), VCC from **3V3_2**. No I2C pull-ups on any rail; the breakout has its own on VCC |
 | BT companion | Node ESP32 (NodeMCU-32S), **3V3 pin from 3V3_2** (confirmed; more efficient than boost then the Node's AMS1117, fewer parts — still check the NCP167 against the total 3V3_2 load). UART 43/44, wake pulse on GPIO7 -> Node IO0. EN is not connected. USB is not accessible in the enclosure: the Node is removed to flash it. Sleep/wake verified in the speaker on 7 Dec 2026 |
-| 5 V | Pololu **S7V8F5** (#2123, "reg09b") 5 V step-up/step-down (Vin 2.7-11.8 V, about 1 A) from FeatherS3 BAT, feeds HAT pins 2/4 only. Its SHDN pin is wired to 3V3_2 (+ 4.7 k pulldown to GND), so deep sleep cuts 5 V; works (Cain, 7 Dec). Replaced the S13V10F5 (#4083) in the older docs |
-| Battery | LiPo on the FeatherS3[D] JST; MAX17048 on I2C1 (8/9), INT on IO2, **powered from the 5 V rail** (Cain, 7 Dec; off in sleep). VBUS sense IO34 (`src/battery/battery.cpp`). Check the breakout schematic for I2C pull-ups to 5 V. |
+| 5 V | Pololu **S7V8F5** (#2123, "reg09b") 5 V step-up/step-down (Vin 2.7-11.8 V, about 1 A) from FeatherS3 BAT, feeds the Pirate Audio HAT's 2x MAX98357A I2S DAC/amp (pins 2/4) only. Its SHDN pin is wired to 3V3_2 (+ 4.7 k pulldown to GND), so deep sleep cuts 5 V; works (Cain, 7 Dec). Replaced the S13V10F5 (#4083) in the older docs |
+| Battery | LiPo on the FeatherS3[D] JST; the Feather's **onboard** MAX17048 fuel gauge on I2C1 (8/9), INT on IO2, **powered from the battery cell** (not a breakout, not from the 5 V rail). VBUS sense IO34 (`src/battery/battery.cpp`). |
 
 FeatherS3 references (Unexpected Maker):
 - Product page: <https://esp32s3.com/feathers3d.html>
@@ -83,7 +83,7 @@ Main-header GPIOs, all of them: **0, 1, 3, 5, 6, 7, 8, 9, 10, 11, 12, 14, 17, 18
 | 3 | `AMP_EN` (HAT pin 22) | yes, a JTAG-source strap (UM default eFuse is not set); 1k pulldown is fine |
 | 5, 6, 11, 12 | Pirate Audio buttons A/B/Y/X | yes |
 | 7 | Node IO0 (`BT_COMPANION_NODE_BOOT_PIN`) | yes — open-drain, released / high-Z at boot |
-| 8, 9 | MPU SDA/SCL and MAX17048 (I2C1 / horizontal STEMMA) | yes, one bus (`Wire`); MPU on 3V3_2, MAX17048 powered from the 5 V rail (Cain, 7 Dec). If the gauge breakout has pull-ups to 5 V VIN, check the schematic (S3 rating) |
+| 8, 9 | MPU SDA/SCL and onboard MAX17048 (I2C1 / horizontal STEMMA) | yes, one bus (`Wire`); MPU on 3V3_2, MAX17048 is the Feather's onboard gauge powered from the battery cell |
 | 10 | backlight PWM | yes |
 | 14, 17, 18 | I2S DOUT/BCLK/LRC | yes |
 | 33, 38 | TFT D/C, TFT CS | yes |
@@ -113,7 +113,7 @@ GPIO15 is unused (vertical STEMMA only). GPIO44 is UART RX only (`MUTE_PIN` is 2
   or 0 (rot 2/3). The old `TFT_ROW_OFFSET=0` applied to both starts chopped the image on flip.
 - Buttons are active low. The firmware enables the internal pull-ups and assumes **no** external ones (`config.cpp`: "Buttons have no external pull-ups"); the RTC pull-ups stay powered in deep sleep so A/B/X/Y can wake it. 3V3_2 is off in sleep, so a pull-up on it would not help. Check the HAT schematic before copying any pull-up into the PCB.
 - The companion UART is UART1 on pins 43/44 (the old 15/16 UART and 8/9 EN/IO0 wiring is gone). The wiring PDF
-  was redrawn for this on 7 Dec 2026 (rev 6).
+  was redrawn for this on 7 Dec 2026 (rev 7).
 
 ### Power
 
@@ -166,13 +166,12 @@ Full power tree, net list and PCB notes: [APRILS_SPEAKER_HARDWARE.md](APRILS_SPE
 
 ### Battery
 
-The FeatherS3[D] has no VBAT ADC divider. Battery state comes from the MAX17048 fuel gauge
-on I2C1 (SDA 8 / SCL 9, shared with the MPU; addresses 0x36 and 0x68). Cain (7 Dec): the gauge is
-**powered from the 5 V rail**, which is off in sleep, so its I2C side is unpowered then. The IC
-normally runs from the cell it measures, so 5 V is likely a breakout's VIN / I2C-side supply; if that
-breakout has I2C pull-ups to VIN, SDA/SCL would be at 5 V (above the ESP32-S3 rating) — check the
-schematic. Firmware: `battery_prepare_for_deepsleep()` talks to the gauge while 5 V is still up; there
-is no access during sleep; wake is a full reboot and `battery_init()` runs after LDO2/boost settle.
+The FeatherS3[D] has no VBAT ADC divider. Battery state comes from the Feather's **onboard** MAX17048
+fuel gauge on I2C1 (SDA 8 / SCL 9, shared with the MPU; addresses 0x36 and 0x68). The gauge is
+powered from the LiPo cell (not a breakout, not from the 5 V rail), so it stays up with the battery.
+Firmware: `battery_prepare_for_deepsleep()` puts the gauge into its own sleep over I2C before LDO2 /
+5 V drop; there is no access during deep sleep; wake is a full reboot and `battery_init()` runs after
+LDO2/boost settle.
 `BATTERY_INT` is GPIO2 (ALRT, input pull-up, not an ADC). `CHARGE_SENSE_PIN 34` (VBUS) still reports USB
 present. Do not define `BATTERY_ADC_PIN` or the MAX17048 path is skipped. The footer shows a 22x12 battery icon and a DejaVu
 percent (colorized by charge level) between the volume text and the Wi-Fi icon; a bolt overlays the
@@ -345,9 +344,9 @@ Builds and runs on the FeatherS3[D] in the speaker (`aprils-speaker`, main 7035b
 buttons and deep sleep, the MAX17048 battery readings, the 3V3_2 rail with the boost SHDN (confirmed), and the Node
 link with sleep/wake (verified 7 Dec 2026). Not ported (not needed on a PSRAM S3, or would change the ProS3): the
 no-PSRAM paths, April's boot reorder, the cached SD index, the clock-TTS gate and `HIDE_VU`. Still open: the PCB
-itself (see [APRILS_SPEAKER_HARDWARE.md](APRILS_SPEAKER_HARDWARE.md) "Still to confirm"), including a check of the MAX17048 breakout schematic for 5 V I2C pull-ups.
+itself (see [APRILS_SPEAKER_HARDWARE.md](APRILS_SPEAKER_HARDWARE.md) "Still to confirm").
 
-Wiring map (PDF): [aprils-speaker-wiring.pdf](aprils-speaker-wiring.pdf), rev 6 (7 Dec 2026): block diagram,
+Wiring map (PDF): [aprils-speaker-wiring.pdf](aprils-speaker-wiring.pdf), rev 7 (7 Dec 2026): block diagram,
 power tree, FeatherS3[D] / HAT / Node pinouts, parts, net list and PCB notes. Regenerate it with
 `python3 tools/docs/make_aprils_wiring_pdf.py` (data in `tools/docs/aprils_speaker_hw.py`, same data as
 [hardware/aprils-speaker-netlist.csv](hardware/aprils-speaker-netlist.csv)).

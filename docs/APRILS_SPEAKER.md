@@ -6,7 +6,7 @@ Moved here from the `aprils-speaker` repo (frozen; last commit there e470f33, wh
 Waveshare ESP32-S3-Zero). The speaker uses an **Unexpected Maker FeatherS3[D]**. The pin map below is
 what the firmware drives and is running in the speaker (7 Dec 2026); the PCB is not laid out yet. For the
 schematic and PCB work use [APRILS_SPEAKER_HARDWARE.md](APRILS_SPEAKER_HARDWARE.md) (power tree, net list,
-PCB notes, items to confirm) and the wiring PDF [aprils-speaker-wiring.pdf](aprils-speaker-wiring.pdf) (rev 4).
+PCB notes, confirmed and still-open items) and the wiring PDF [aprils-speaker-wiring.pdf](aprils-speaker-wiring.pdf) (rev 5).
 
 ### Hardware
 
@@ -15,8 +15,8 @@ PCB notes, items to confirm) and the wiring PDF [aprils-speaker-wiring.pdf](apri
 | MCU | Unexpected Maker **FeatherS3[D]** (not the original FeatherS3): ESP32-S3, 16 MB QSPI flash, 8 MB QSPI PSRAM, native USB. PlatformIO board `um_feathers3` (no `um_feathers3d` board exists yet; flash/PSRAM match). Antenna switch is onboard GPIO41 (HIGH = u.FL; `APRIL_USE_EXTERNAL_ANTENNA 1` drives it HIGH before WiFi init). |
 | HAT | Pimoroni Pirate Audio 3W Amp: ST7789 240x240, 2x MAX98357A I2S DAC+amp (no MCLK; amp enable BCM25 pin 22, `AMP_EN` GPIO3 active high), buttons A/B/X/Y. HAT 3V3 (pins 1 + 17) from **3V3_2**, 5 V (pins 2/4) from the boost |
 | microSD | Separate 3.3 V breakout on the display's SPI bus (SD park design, as on the ProS3). VCC from **3V3_2** (no draw in sleep) |
-| IMU | MPU6050 breakout on I2C (SDA 8 / SCL 9, shared with the MAX17048), VCC from **3V3_2** |
-| BT companion | Node ESP32 (NodeMCU-32S), 3V3 from **3V3_2**. UART 43/44, wake pulse on GPIO7 -> Node IO0. Sleep/wake verified in the speaker on 7 Dec 2026 |
+| IMU | MPU6050 breakout on I2C (SDA 8 / SCL 9, shared with the MAX17048), VCC from **3V3_2**. No I2C pull-ups on any rail; the breakout has its own on VCC |
+| BT companion | Node ESP32 (NodeMCU-32S), **3V3 pin from 3V3_2** (confirmed; more efficient than boost then the Node's AMS1117, fewer parts — still check the NCP167 against the total 3V3_2 load). UART 43/44, wake pulse on GPIO7 -> Node IO0. EN is not connected. USB is not accessible in the enclosure: the Node is removed to flash it. Sleep/wake verified in the speaker on 7 Dec 2026 |
 | 5 V | Pololu **S7V8F5** (#2123, "reg09b") 5 V step-up/step-down (Vin 2.7-11.8 V, about 1 A) from FeatherS3 BAT, feeds HAT pins 2/4 only. Its SHDN pin is wired to 3V3_2 (+ 4.7 k pulldown to GND), so deep sleep cuts 5 V; works (Cain, 7 Dec). Replaced the S13V10F5 (#4083) in the older docs |
 | Battery | LiPo on the FeatherS3[D] JST; MAX17048 on I2C1 (8/9), INT on IO2; VBUS sense IO34 (`src/battery/battery.cpp`) |
 
@@ -113,7 +113,7 @@ GPIO15 is unused (vertical STEMMA only). GPIO44 is UART RX only (`MUTE_PIN` is 2
   or 0 (rot 2/3). The old `TFT_ROW_OFFSET=0` applied to both starts chopped the image on flip.
 - Buttons are active low. The firmware enables the internal pull-ups and assumes **no** external ones (`config.cpp`: "Buttons have no external pull-ups"); the RTC pull-ups stay powered in deep sleep so A/B/X/Y can wake it. 3V3_2 is off in sleep, so a pull-up on it would not help. Check the HAT schematic before copying any pull-up into the PCB.
 - The companion UART is UART1 on pins 43/44 (the old 15/16 UART and 8/9 EN/IO0 wiring is gone). The wiring PDF
-  was redrawn for this on 7 Dec 2026 (rev 4).
+  was redrawn for this on 7 Dec 2026 (rev 5).
 
 ### Power
 
@@ -158,9 +158,10 @@ Full power tree, net list and PCB notes: [APRILS_SPEAKER_HARDWARE.md](APRILS_SPE
   (`btcompanion_parkForAprilSleep`) so they cannot back-power the Node while 3V3_2 drops. I2S and UART already have
   100 ohm series resistors, so the shared I2S to the amp (GPIO 17/18/14, also wired to the Node) is left running
   during radio play.
-- Node reset / download-mode entry: there is no EN wire. A Node reset is a 3V3_2 power-cycle, with GPIO7 (Node IO0)
-  held low for download mode. GPIO7 is released / high-Z at every normal boot so the Node starts its app. In-place
-  flashing needs the Node's UART0 routed to a header: see "Flashing the Node".
+- Node reset / download-mode entry: there is no EN wire (and no EN net). A Node reset is a 3V3_2 power-cycle, with
+  GPIO7 (Node IO0) held low for download mode. GPIO7 is released / high-Z at every normal boot so the Node starts its
+  app. The Node is pulled out of the enclosure and flashed over its own USB; a PCB UART0 header is optional, not
+  required, and does not include EN: see "Flashing the Node".
 - Series resistors (~100 R) on the SD lines, as on the ProS3 PCB, are recommended.
 - Backlight on but blank panel usually means HAT pin 17 is not tied to 3V3_2.
 
@@ -305,18 +306,19 @@ Protocol: [BT_COMPANION.md](BT_COMPANION.md). Wiring PDF: [aprils-speaker-wiring
 The Node's ESP32 ROM loader (and its boot log) use **UART0 (GPIO1 TX / GPIO3 RX)** only. The Feather link is on
 the Node's **UART2 pins GPIO16 / GPIO17**, so nothing the Feather sends on IO43/IO44 can reach the loader.
 
-- **Today: over the Node's own micro-USB** (CP2102 = UART0). Read the MAC first (`esptool --chip esp32 read_mac`,
+- **Today (and in the finished speaker): remove the Node and flash it over its own micro-USB** (CP2102 = UART0).
+  The Node's USB is not accessible in the enclosure. Read the MAC first (`esptool --chip esp32 read_mac`,
   Node `94:b9:7e:57:4f:70`), then `esptool --chip esp32 --port <port> write-flash 0x10000 .pio/build/nodemcu32s_bt_companion/firmware.bin`
-  (app only; back up first). Unplug that USB afterwards.
+  (app only; back up first). Do not plug the Node's USB in while it is installed (it can back-feed 3V3_2).
 - **`/set?nodeflash=1` is broken.** It reboots the Feather into a USB-to-UART1 bridge on IO43/IO44 and power-cycles
   3V3_2, but esptool then fails with "No serial data received" because the loader is on UART0 (tested, Dec 2026). The
   older instruction to type `nodeflash 1` on the USB console is wrong as well: the serial/telnet command parser
   (`telnet.cpp`) has no `nodeflash` command, only the HTTP `nodeflash` key (`commandhandler.cpp`) exists. The feature
   stays compiled in but should not be used (it takes WiFi and audio down for 30 s to 5 min); disabling or removing it
   is a firmware change for Cain to decide.
-- **On the PCB**: route Node GND, TXD0 (IO1), RXD0 (IO3), EN and IO0 to a header (J2) and flash from a USB-UART
-  adapter in place, with the Feather awake so 3V3_2 powers the Node. IO0 is shared with Feather IO7 (open-drain), so
-  the adapter and the Feather do not fight. Details: [APRILS_SPEAKER_HARDWARE.md](APRILS_SPEAKER_HARDWARE.md#flashing-the-node).
+- **A PCB flash header is optional, not required.** If you want one, J2 = GND, TXD0 (IO1), RXD0 (IO3), IO0. There
+  is no EN on it (Node EN has no net) and no 3V3. Details:
+  [APRILS_SPEAKER_HARDWARE.md](APRILS_SPEAKER_HARDWARE.md#flashing-the-node).
 
 ### Build / upload
 
@@ -343,9 +345,9 @@ Builds and runs on the FeatherS3[D] in the speaker (`aprils-speaker`, main 7035b
 buttons and deep sleep, the MAX17048 battery readings, the 3V3_2 rail with the boost SHDN (confirmed), and the Node
 link with sleep/wake (verified 7 Dec 2026). Not ported (not needed on a PSRAM S3, or would change the ProS3): the
 no-PSRAM paths, April's boot reorder, the cached SD index, the clock-TTS gate and `HIDE_VU`. Still open: the PCB
-itself (see [APRILS_SPEAKER_HARDWARE.md](APRILS_SPEAKER_HARDWARE.md) "To confirm").
+itself (see [APRILS_SPEAKER_HARDWARE.md](APRILS_SPEAKER_HARDWARE.md) "Still to confirm").
 
-Wiring map (PDF): [aprils-speaker-wiring.pdf](aprils-speaker-wiring.pdf), rev 4 (7 Dec 2026): block diagram,
+Wiring map (PDF): [aprils-speaker-wiring.pdf](aprils-speaker-wiring.pdf), rev 5 (7 Dec 2026): block diagram,
 power tree, FeatherS3[D] / HAT / Node pinouts, parts, net list and PCB notes. Regenerate it with
 `python3 tools/docs/make_aprils_wiring_pdf.py` (data in `tools/docs/aprils_speaker_hw.py`, same data as
 [hardware/aprils-speaker-netlist.csv](hardware/aprils-speaker-netlist.csv)).

@@ -89,14 +89,14 @@ def page_block(c, n):
         "SHDN <- 3V3_2 (direct) + R1 4.7 k to GND", "off < 0.4 V, on > 1.2 V", "boost shutdown works (Cain, 7 Dec)"], fill="#ffebee")
     # HAT
     box(c, 590, 330, 210, 120, "A1  Pirate Audio 3W Amp HAT",
-        ["ST7789 240x240, 2x MAX98357A, buttons A/B/X/Y", "pins 1 + 17 3V3 <- 3V3_2", "pins 2 + 4  5 V <- U3 VOUT",
+        ["ST7789 240x240, 2x MAX98357A, buttons A/B/X/Y", "pins 1 + 17 3V3 <- 3V3_2 (confirmed)", "pins 2 + 4  5 V <- U3 VOUT",
          "pin 22 AMP_EN <- IO3 (3.3 V logic)", "SPI + DC/CS/BL, I2S, buttons"], fill="#fce4ec")
-    box(c, 590, 235, 100, 70, "M1  MPU6050", ["VCC <- 3V3_2", "SDA IO8 / SCL IO9", "addr 0x68"], fill="#fffde7")
+    box(c, 590, 235, 100, 70, "M1  MPU6050", ["VCC <- 3V3_2", "SDA IO8 / SCL IO9", "own I2C PUs on VCC"], fill="#fffde7")
     box(c, 700, 235, 100, 70, "M2  microSD", ["VCC <- 3V3_2", "CS IO1", "SPI shared with TFT"], fill="#fffde7")
     box(c, 300, 70, 200, 120, "U2  Node NodeMCU-32S",
-        ["classic-BT A2DP companion", "3V3 <- 3V3_2 (reset = power-cycle)", "IO16 RX <- IO43   IO17 TX -> IO44", "IO0 <- Feather IO7 (5 ms wake pulse)",
+        ["classic-BT A2DP companion", "3V3 <- 3V3_2 (confirmed; not 5 V)", "IO16 RX <- IO43   IO17 TX -> IO44", "IO0 <- Feather IO7 (5 ms wake pulse); EN unused",
          "I2S 26 / 25 / 22 shared with the Feather", "deep sleep after 30 s BT-idle or SLEEP", "wakes: ext0 on GPIO0 (low)"], fill="#f3e5f5")
-    box(c, 40, 100, 170, 60, "J2 (PCB proposal)", ["Node UART0 flash header:", "GND TXD0 RXD0 EN IO0"], fill="#eeeeee", edge="#9e9e9e")
+    box(c, 40, 90, 170, 80, "J2 (optional, not required)", ["Node is pulled out and flashed", "over its own USB.", "If used: GND TXD0 RXD0 IO0", "No EN"], fill="#eeeeee", edge="#9e9e9e")
     # lines
     line(c, [(115, 380), (115, 355)], "power", "VBAT", 120, 362)
     line(c, [(190, 410), (245, 410), (245, 440), (300, 440)], "power", "BAT", 215, 415)
@@ -111,7 +111,7 @@ def page_block(c, n):
     line(c, [(500, 285), (530, 285), (530, 255), (700, 255), (700, 258)], "spi", "SD CS/SPI + 3V3_2", 532, 247)
     line(c, [(400, 255), (400, 190)], "bt", "UART 43/44, IO7 -> IO0, 3V3_2", 405, 215)
     line(c, [(360, 255), (360, 190)], "i2s", "I2S 17/18/14", 306, 230)
-    line(c, [(300, 120), (210, 120)], "caution", "IO0 / EN / TXD0 / RXD0", 215, 123, dash=[3, 2])
+    line(c, [(300, 120), (210, 120)], "caution", "optional: IO0 / TXD0 / RXD0", 205, 123, dash=[3, 2])
     c.setFillColor(colors.HexColor("#333333")); c.setFont("Helvetica", 7.2)
     t = ["3V3_2 (Feather LDO2) powers the HAT 3V3, IMU, SD, Node and the boost SHDN. It is on while awake and off, with IO39 held low, in deep sleep, so none of them draw in sleep.",
          "3V3_1 (LDO1) feeds only the Feather. All signal lines are 3.3 V. One common ground. Series 100 R on I2S and UART are already on the board.",
@@ -247,15 +247,15 @@ def page_hat(c, n):
 
 
 # ============================ page 5: Node ===================================================
-NODE_L = [(1, "3V3", "3V3 <- 3V3_2 (supply)", "power"), (2, "EN", "NODE_EN: not wired to the Feather; J2 pin 4 (proposal)", "caution"), (3, "SVP IO36", "", None), (4, "SVN IO39", "", None),
+NODE_L = [(1, "3V3", "3V3 <- 3V3_2 (supply)", "power"), (2, "EN", "not connected (no net)", "caution"), (3, "SVP IO36", "", None), (4, "SVN IO39", "", None),
           (5, "IO34", "", None), (6, "IO35", "", None), (7, "IO32", "", None), (8, "IO33", "", None), (9, "IO25", "I2S_LRC <-> Feather IO18 / HAT 35", "i2s"),
           (10, "IO26", "I2S_BCLK <-> Feather IO17 / HAT 12", "i2s"), (11, "IO27", "", None), (12, "IO14", "", None), (13, "IO12", "", None),
           (14, "GND", "GND", "gnd"), (15, "IO13", "", None), (16, "SD2 IO9", "flash: do not use", "caution"), (17, "SD3 IO10", "flash: do not use", "caution"),
-          (18, "CMD IO11", "flash: do not use", "caution"), (19, "5V", "not connected (rev 3 proposed boost 5 V: dropped)", "caution")]
-NODE_R = [(38, "GND", "GND", "gnd"), (37, "IO23", "", None), (36, "IO22", "I2S_DATA <-> Feather IO14 / HAT 40", "i2s"), (35, "TX IO1", "NODE_TXD0: J2 pin 2 (proposal, UART0)", "caution"),
-          (34, "RX IO3", "NODE_RXD0: J2 pin 3 (proposal, UART0)", "caution"), (33, "IO21", "", None), (32, "GND", "GND", "gnd"), (31, "IO19", "", None), (30, "IO18", "", None),
+          (18, "CMD IO11", "flash: do not use", "caution"), (19, "5V", "not connected (supply is the 3V3 pin from 3V3_2)", "caution")]
+NODE_R = [(38, "GND", "GND", "gnd"), (37, "IO23", "", None), (36, "IO22", "I2S_DATA <-> Feather IO14 / HAT 40", "i2s"), (35, "TX IO1", "UART0 TX; optional J2 pin 2", "caution"),
+          (34, "RX IO3", "UART0 RX; optional J2 pin 3", "caution"), (33, "IO21", "", None), (32, "GND", "GND", "gnd"), (31, "IO19", "", None), (30, "IO18", "", None),
           (29, "IO5", "", None), (28, "IO17", "BT_UART_RX: TX2 -> Feather IO44", "bt"), (27, "IO16", "BT_UART_TX: RX2 <- Feather IO43", "bt"), (26, "IO4", "", None),
-          (25, "IO0", "NODE_IO0 <- Feather IO7 (wake, active low) + J2 pin 5", "bt"), (24, "IO2", "", None), (23, "IO15", "", None), (22, "SD1 IO8", "flash: do not use", "caution"),
+          (25, "IO0", "NODE_IO0 <- Feather IO7 (wake, active low); optional J2 pin 4", "bt"), (24, "IO2", "", None), (23, "IO15", "", None), (22, "SD1 IO8", "flash: do not use", "caution"),
           (21, "SD0 IO7", "flash: do not use", "caution"), (20, "CLK IO6", "flash: do not use", "caution")]
 
 
@@ -283,8 +283,9 @@ def page_node(c, n):
                 else:
                     c.roundRect(bx + bw + 12, y - 6, tw, 12, 2, fill=1, stroke=0); c.setFillColor(colors.white); c.setFont("Helvetica", 6.6); c.drawString(bx + bw + 16, y - 2.5, lab)
     col(NODE_L, True); col(NODE_R, False)
-    footer(c, ["Pin numbers follow the Ai-Thinker NodeMCU-32S v1.3 table (1-19 left, 20-38 right from the USB end), carried from rev 3. Firmware: include/options.h COMPANION_BOARD_NODEMCU32S block.",
-               "UART0 (IO1/IO3) is the ROM loader and boot-log UART, so the Feather link on UART2 (IO16/IO17) cannot flash it. In-place flashing: J2 = GND, TXD0, RXD0, EN, IO0 (proposal). Boot straps IO0/2/5/12/15 are not used for signals."])
+    footer(c, ["Pin numbers follow the Ai-Thinker NodeMCU-32S v1.3 table (1-19 left, 20-38 right from the USB end), carried from rev 3. Firmware: include/options.h, COMPANION_BOARD_NODEMCU32S.",
+               "UART0 (IO1/IO3) is the ROM loader, so the Feather link on UART2 (IO16/IO17) cannot flash the Node. The Node is pulled out of the enclosure and flashed over its own USB.",
+               "A UART0 header (J2: GND, TXD0, RXD0, IO0; no EN) is optional, not required. Boot straps IO0/2/5/12/15 are not used for signals."])
 
 
 # ============================ page 6: small parts ============================================
@@ -301,7 +302,7 @@ def page_small(c, n):
             c.setFillColor(C(k)); c.roundRect(x + 64, yy - 4, min(tw, w - 72), 12, 2, fill=1, stroke=0)
             c.setFillColor(colors.white); c.setFont("Helvetica", 6.8); c.drawString(x + 68, yy - 1, lab)
     pins(24, H - 90, "U3  Pololu S7V8F5 (#2123)  4 pins, 0.1 in", [("SHDN", "3V3_2 direct + R1 4.7 k to GND", "power"), ("VIN", "VBAT <- Feather BAT", "power"), ("GND", "GND", "gnd"), ("VOUT", "V5 -> HAT pins 2 + 4", "power")])
-    pins(310, H - 90, "M1  MPU6050 (GY-521 style)", [("VCC", "3V3_2", "power"), ("GND", "GND", "gnd"), ("SCL", "I2C_SCL <- Feather IO9", "ctrl"), ("SDA", "I2C_SDA <- Feather IO8", "ctrl"), ("AD0, INT", "not connected (addr 0x68)", "caution")], 250)
+    pins(310, H - 90, "M1  MPU6050 (GY-521 style)", [("VCC", "3V3_2", "power"), ("GND", "GND", "gnd"), ("SCL", "I2C_SCL <- Feather IO9 (IMU pull-ups on VCC)", "ctrl"), ("SDA", "I2C_SDA <- Feather IO8 (IMU pull-ups on VCC)", "ctrl"), ("AD0, INT", "not connected (addr 0x68)", "caution")], 250)
     pins(24, H - 220, "M2  microSD (Core Electronics CE09444)", [("1 VCC", "3V3_2 (3.3 V only)", "power"), ("2 CS", "SD_CS <- Feather IO1", "spi"), ("3 MOSI", "SPI_MOSI <- IO35 (shared)", "spi"), ("4 CLK", "SPI_SCK <- IO36 (shared)", "spi"), ("5 MISO", "SPI_MISO -> IO37", "spi"), ("6 GND", "GND", "gnd")])
     pins(310, H - 220, "R1  4.7 k", [("1", "Pololu SHDN (and 3V3_2)", "power"), ("2", "GND", "gnd")], 250)
     st = ParagraphStyle("n", fontName="Helvetica", fontSize=7.6, leading=9.6)
@@ -346,28 +347,32 @@ def netlist_pages(c, n0):
 
 # ============================ final: protocol, PCB notes, confirm ============================
 PCB_NOTES = [
- "Rails: 3V3_1 is unused outside the Feather. Put every off-Feather part (HAT 3V3, IMU, SD, Node, SHDN) on 3V3_2 and keep every pull-up/protection for them on 3V3_2 too.",
+ "Rails: 3V3_1 is unused outside the Feather. Put every off-Feather part (HAT 3V3 pins 1+17, IMU, SD, Node 3V3, SHDN) on 3V3_2 and keep every pull-up/protection for them on 3V3_2 too.",
  "U3 SHDN: wire to 3V3_2 directly and add R1 4.7 k to GND close to the pin. No pull-up. Do not drive it from a GPIO.",
  "Add bulk capacitance: >= 100 uF on 3V3_2 at the Node (BT TX peaks), and bulk on V5 at the HAT pins 2/4 for amp peaks. U3 has no reverse protection: protect VBAT if it leaves the board.",
- "LDO2 headroom: the load list on page 2 is an estimate. Check NCP167 dropout and heat at Vin 5 V (USB) before adding loads; keep other hungry parts off 3V3_2.",
- "Node flashing in place: bring GND, TXD0 (IO1), RXD0 (IO3), EN and IO0 to a header J2. The ROM loader only talks on UART0; the Feather link is on IO16/IO17 (UART2) so the old 'nodeflash' passthrough cannot work. J2 carries no 3V3 (Node is fed from 3V3_2).",
- "Node strap and wake: IO0 needs a ~10 k pull-up to 3V3_2 (a bare module has none; the NodeMCU board does) and EN needs 10 k + 1 uF. Keep IO0 loading tiny (no RC beyond ~1 nF): the Feather's 5 ms low pulse must end before the Node's wake reset samples the strap, or it enters download mode. A 100-330 R series resistor between IO7 and IO0 is fine.",
- "If the NodeMCU board stays: its USB regulator and power LED. Plugging its USB while the speaker is asleep can back-feed 3V3_2 and turn the boost on (inferred). Consider a Schottky/jumper on the Node 3V3 feed.",
+ "LDO2 headroom: Node on 3V3_2 is more efficient than boost then the Node AMS1117, and uses fewer parts, but the load list on page 2 is an estimate. Check the NCP167 (700 mA) current, dropout and heat at Vin 5 V (USB) against the total 3V3_2 load.",
+ "Flashing the Node: it is pulled out of the enclosure and flashed over its own USB (UART0). The Feather cannot flash it (link is UART2; ROM loader is UART0). A UART0 header J2 (GND, TXD0, RXD0, IO0; no EN, no 3V3) is optional and not required. Node EN has no net.",
+ "Node strap and wake: IO0 needs a ~10 k pull-up to 3V3_2 (the NodeMCU board has it; a bare module does not). The NodeMCU already has EN RC; do not route EN. Keep IO0 loading tiny (no RC beyond ~1 nF): the Feather's 5 ms low pulse must end before the wake reset samples the strap, or it enters download mode. A 100-330 R series resistor between IO7 and IO0 is fine.",
+ "Node USB is not accessible in the enclosure. Do not plug the Node's USB in while it is installed (it can back-feed 3V3_2).",
  "UART link: 100 R series each way (already on the board). TX idles high while awake (so the Node's RX never floats and the Node can idle-sleep); the Feather parks TX and IO7 hi-Z just before 3V3_2 drops. Do not add pull-ups to 3V3_1 on those lines.",
- "I2C: SDA/SCL (IO8/IO9) are shared with the on-board MAX17048. Find out which rail the Feather's own I2C pull-ups sit on: if it is 3V3_1 they pull SDA/SCL up into the unpowered IMU during sleep (ESD-diode leakage). Pull-ups on the IMU side belong on 3V3_2 (the GY-521 has its own).",
+ "I2C: SDA/SCL (IO8/IO9) are shared with the on-board MAX17048. No I2C pull-ups on any rail; the IMU breakout has its own on its VCC (3V3_2).",
  "SD: 100 R series on CLK/MOSI/MISO/CS, CS pull-up 10 k to 3V3_2. LED caveat: any LED on 3V3_2 (Feather NeoPixel, Node power LED, breakouts) is lit whenever awake, and dark in sleep.",
  "Strap pins: IO3 (AMP_EN) is a JTAG-source strap (eFuse not set); IO0 (BOOT) unused; Node IO2/5/12/15 unused for signals. Keep Node antenna keep-out and the Feather u.FL (IO41 = HIGH) clear.",
 ]
 
 
 def page_last(c, n):
-    header(c, "Protocol, PCB notes, items for Cain to confirm", n)
-    st = ParagraphStyle("p", fontName="Helvetica", fontSize=7.1, leading=8.8, leftIndent=8, bulletIndent=0)
+    header(c, "Protocol, PCB notes, confirmed and still open", n)
+    st = ParagraphStyle("p", fontName="Helvetica", fontSize=6.5, leading=8.0, leftIndent=8, bulletIndent=0)
     sh = ParagraphStyle("hh", fontName="Helvetica-Bold", fontSize=8.5, leading=11)
     def col(x, wd, y0, title, items):
         c.setFillColor(colors.black); c.setFont("Helvetica-Bold", 8.5); c.drawString(x, y0, title); y = y0 - 6
         for it in items:
-            p = Paragraph(it, st, bulletText="-"); w_, h_ = p.wrapOn(c, wd, 400); p.drawOn(c, x, y - h_); y -= h_ + 2.5
+            if it.startswith("<b>") and it.endswith("</b>"):
+                y -= 4
+                p = Paragraph(it, sh); w_, h_ = p.wrapOn(c, wd, 400); p.drawOn(c, x, y - h_); y -= h_ + 2
+            else:
+                p = Paragraph(it, st, bulletText="-"); w_, h_ = p.wrapOn(c, wd, 400); p.drawOn(c, x, y - h_); y -= h_ + 2.5
         return y
     proto = ["Node link: 115200 8N1. PING -> PONG. After boot or wake the Node sends <b>READY wake=&lt;ext0|boot&gt;</b>, which the Feather treats as a PONG.",
              "Wake: if PING gets no PONG, Feather IO7 goes low for 5 ms then hi-Z; wait for READY; retry once. Verified 7 Dec: READY wake=ext0.",
@@ -376,7 +381,8 @@ def page_last(c, n):
              "Feather deep sleep: hold button A ~2 s on the player screen. A/B/X/Y wake it (ext1 any-low). Wake = reboot; 3V3_2, the 5 V rail and the Node cold-boot."]
     y = col(24, 250, H - 70, "Wake / sleep protocol", proto)
     y2 = col(300, 255, H - 70, "PCB notes", PCB_NOTES)
-    y3 = col(575, 245, H - 70, "Confirm (Cain)", ["%s" % x for x in CONFIRM])
+    right = ["<b>Confirmed (7 Dec).</b>"] + list(CONFIRMED) + ["<b>Still to confirm.</b>"] + list(CONFIRM)
+    y3 = col(575, 245, H - 70, "Confirmed / still open", right)
     footer(c)
 
 

@@ -1,4 +1,4 @@
-"""April's Speaker: single source of truth for the hardware docs (rev 4, 7 Dec 2026).
+"""April's Speaker: single source of truth for the hardware docs (rev 5, 7 Dec 2026).
 
 Everything in docs/aprils-speaker-wiring.pdf, docs/hardware/aprils-speaker-netlist.csv and the net
 list table in docs/APRILS_SPEAKER_HARDWARE.md is generated from this file by
@@ -6,7 +6,7 @@ tools/docs/make_aprils_wiring_pdf.py. Pins come from boards/aprils_speaker.h (yo
 include/options.h (Node, COMPANION_BOARD_NODEMCU32S block), not from memory. Edit here, regenerate.
 """
 
-REV = "rev 4"
+REV = "rev 5"
 DATE = "7 Dec 2026"
 FW_REF = "yoRadio-Fusion-ProS3 main 7035b40 (boards/aprils_speaker.h, env aprils-speaker)"
 NODE_REF = "BT-A2DP-Source-HiGrow cursor/april-node-sleep-wake cad291e (include/options.h, env nodemcu32s_bt_companion)"
@@ -14,10 +14,10 @@ NODE_REF = "BT-A2DP-Source-HiGrow cursor/april-node-sleep-wake cad291e (include/
 # ---- reference designators -------------------------------------------------------------------
 PARTS = [
     ("U1", "Unexpected Maker FeatherS3[D]", "ESP32-S3, 16 MB QSPI flash, 8 MB QSPI PSRAM, USB-C, LiPo JST, MAX17048 fuel gauge, 2 LDOs (LDO1 = 3V3_1, LDO2 = 3V3_2, EN = IO39)"),
-    ("U2", "Node: NodeMCU-32S (ESP32-S, 38-pin)", "Classic-BT A2DP companion, firmware BT-A2DP-Source-HiGrow env nodemcu32s_bt_companion. Fed on its 3V3 pin from 3V3_2"),
+    ("U2", "Node: NodeMCU-32S (ESP32-S, 38-pin)", "Classic-BT A2DP companion, firmware BT-A2DP-Source-HiGrow env nodemcu32s_bt_companion. 3V3 pin fed from 3V3_2 (confirmed; more efficient than boost then AMS1117, fewer parts). EN is not connected. USB not accessible in the enclosure: remove the Node to flash it."),
     ("U3", "Pololu S7V8F5 (#2123, 'reg09b')", "5 V step-up/step-down, Vin 2.7-11.8 V, about 1 A. Pins SHDN, VIN, GND, VOUT. SHDN: off < 0.4 V, on > 1.2 V, internal 100 k pull-up to VIN"),
     ("A1", "Pimoroni Pirate Audio 3W Amp HAT", "40-pin Pi header: ST7789 240x240 SPI LCD, 2x MAX98357A I2S DAC/amp, buttons A/B/X/Y, amp enable on pin 22"),
-    ("M1", "MPU6050 breakout (GY-521 style)", "Accelerometer for auto-rotate and Fluid gravity. I2C 0x68 (0x69 also probed), AD0 and INT unconnected"),
+    ("M1", "MPU6050 breakout (GY-521 style)", "Accelerometer for auto-rotate and Fluid gravity. I2C 0x68 (0x69 also probed), AD0 and INT unconnected. Has its own I2C pull-ups on VCC (3V3_2); no extra pull-ups on any rail."),
     ("M2", "microSD SPI breakout (Core Electronics CE09444)", "3.3 V only, no regulator or level shifter. Pins VCC, CS, MOSI, CLK, MISO, GND"),
     ("R1", "4.7 k resistor", "SHDN pulldown: Pololu SHDN to GND, so SHDN is low whenever 3V3_2 is off"),
     ("BT1", "1S LiPo", "On the FeatherS3[D] JST. Charger and MAX17048 are on the Feather"),
@@ -37,12 +37,12 @@ NETS = [
       note="Direct connection. 3V3_2 high (> 1.2 V) = boost on. Works; verified by Cain 7 Dec."),
  dict(cat="power", net="SHDN_PD", frm="U3 SHDN", to="R1 (4.7 k) to GND", dom="3V3_2", sleep="low",
       note="Keeps SHDN < 0.4 V when LDO2 is off (internal 100 k pull-up to VIN gives about 0.19 V at 4.2 V). Costs 0.7 mA while awake."),
- dict(cat="power", net="3V3_2", frm="U1 LDO2 3V3", to="A1 pin 1 (3V3)", dom="3V3_2", sleep="OFF", note="HAT logic. Both 3V3 pins (1 and 17) on 3V3_2."),
- dict(cat="power", net="3V3_2", frm="U1 LDO2 3V3", to="A1 pin 17 (3V3)", dom="3V3_2", sleep="OFF", note="Feeds the ST7789 logic. Backlight blank = pin 17 not tied."),
- dict(cat="power", net="3V3_2", frm="U1 LDO2 3V3", to="M1 VCC", dom="3V3_2", sleep="OFF", note="IMU. No draw in sleep."),
+ dict(cat="power", net="3V3_2", frm="U1 LDO2 3V3", to="A1 pin 1 (3V3)", dom="3V3_2", sleep="OFF", note="HAT logic. Both 3V3 pins (1 and 17) on 3V3_2 (confirmed, Cain 7 Dec)."),
+ dict(cat="power", net="3V3_2", frm="U1 LDO2 3V3", to="A1 pin 17 (3V3)", dom="3V3_2", sleep="OFF", note="Feeds the ST7789 logic (confirmed on 3V3_2, Cain 7 Dec). Backlight blank = pin 17 not tied."),
+ dict(cat="power", net="3V3_2", frm="U1 LDO2 3V3", to="M1 VCC", dom="3V3_2", sleep="OFF", note="IMU. No draw in sleep. The breakout's own I2C pull-ups sit on this VCC (3V3_2)."),
  dict(cat="power", net="3V3_2", frm="U1 LDO2 3V3", to="M2 VCC (pin 1)", dom="3V3_2", sleep="OFF", note="SD card. No draw in sleep."),
  dict(cat="power", net="3V3_2", frm="U1 LDO2 3V3", to="U2 3V3 (pin 1)", dom="3V3_2", sleep="OFF",
-      note="Node supply. Firmware/docs say its 3V3 pin (rev 3 PDF proposed 5 V from the boost: dropped). Power-cycling LDO2 is the only Node reset. Confirm."),
+      note="Confirmed (Cain, 7 Dec): Node 3V3 pin from 3V3_2, not 5 V. More efficient than boost then the Node's AMS1117, and fewer parts. Still check the NCP167 current rating against the total 3V3_2 load. Power-cycling LDO2 is the only Node reset."),
  dict(cat="power", net="3V3_1", frm="U1 3V3 (LDO1)", to="(no connection)", dom="3V3_1", sleep="live",
       note="Nothing external uses 3V3_1 (Cain, 7 Dec). It only runs the Feather itself."),
  dict(cat="gnd", net="GND", frm="U1 GND", to="A1 pins 6, 9, 14, 20, 25, 30, 34, 39", dom="GND", sleep="-", note="One common ground."),
@@ -71,8 +71,8 @@ NETS = [
  dict(cat="btn", net="BTN_X", frm="A1 pin 36 (BCM16)", to="U1 IO12", dom="3V3 logic", sleep="RTC pull-up, wakes", note="BTN_CENTER."),
  dict(cat="btn", net="BTN_Y", frm="A1 pin 18 (BCM24)", to="U1 IO11", dom="3V3 logic", sleep="RTC pull-up, wakes", note="BTN_MODE. Older HATs use pin 38 (BCM20)."),
  # ---- I2C
- dict(cat="ctrl", net="I2C_SDA", frm="U1 IO8", to="M1 SDA (+ on-board MAX17048)", dom="3V3 logic", sleep="hi-Z", note="Wire, 400 kHz. Confirm where the pull-ups are (see PCB notes)."),
- dict(cat="ctrl", net="I2C_SCL", frm="U1 IO9", to="M1 SCL (+ on-board MAX17048)", dom="3V3 logic", sleep="hi-Z", note="Same bus as the fuel gauge (0x36); IMU 0x68."),
+ dict(cat="ctrl", net="I2C_SDA", frm="U1 IO8", to="M1 SDA (+ on-board MAX17048)", dom="3V3 logic", sleep="hi-Z", note="Wire, 400 kHz. No I2C pull-ups on any rail (Cain, 7 Dec); the IMU breakout has its own on VCC (3V3_2). Shared with the on-board MAX17048."),
+ dict(cat="ctrl", net="I2C_SCL", frm="U1 IO9", to="M1 SCL (+ on-board MAX17048)", dom="3V3 logic", sleep="hi-Z", note="Same bus as the fuel gauge (0x36); IMU 0x68. Pull-ups are only those on the IMU board (to 3V3_2)."),
  # ---- Node link
  dict(cat="bt", net="BT_UART_TX", frm="U1 IO43 (UART1 TX)", to="U2 IO16 (RX, pin 27)", dom="3V3 logic", sleep="hi-Z (parked)",
       note="115200 8N1. Idles HIGH while LDO2 is on (7035b40); parked hi-Z just before LDO2 goes off. The S3 ROM prints a junk burst here at every reset."),
@@ -80,15 +80,13 @@ NETS = [
       note="Node replies: PONG, READY wake=<ext0|boot>, OK sleep, STATUS ..."),
  dict(cat="bt", net="NODE_IO0", frm="U1 IO7 (open-drain)", to="U2 IO0 (pin 25, RTC_GPIO11)", dom="3V3 logic", sleep="hi-Z",
       note="Wake: low for 5 ms then release (APRIL_NODE_WAKE_PULSE_MS), Node ext0 active low. Verified 7 Dec (READY wake=ext0). Never hold low across a Node reset: that is download mode. Node needs a ~10 k pull-up to 3V3_2 on IO0."),
- dict(cat="caution", net="NODE_EN", frm="U2 EN (pin 2)", to="(not connected to the Feather)", dom="3V3_2", sleep="-",
-      note="Reset is a 3V3_2 power-cycle. For in-place flashing, bring EN to the programming header (PCB proposal)."),
- # ---- proposed flashing header
- dict(cat="caution", net="NODE_TXD0", frm="U2 IO1 (TX0, pin 35)", to="J2 pin 2 (PCB proposal)", dom="3V3_2", sleep="-",
-      note="PCB PROPOSAL, not in the current build. ROM loader and boot log use UART0 only; the Feather link (UART2 pins 16/17) cannot flash."),
- dict(cat="caution", net="NODE_RXD0", frm="U2 IO3 (RX0, pin 34)", to="J2 pin 3 (PCB proposal)", dom="3V3_2", sleep="-", note="PCB PROPOSAL."),
- dict(cat="caution", net="NODE_EN", frm="U2 EN (pin 2)", to="J2 pin 4 (PCB proposal)", dom="3V3_2", sleep="-", note="PCB PROPOSAL. 10 k pull-up + 1 uF to GND on EN (NodeMCU board has them; a bare module does not)."),
- dict(cat="caution", net="NODE_IO0", frm="U2 IO0 (pin 25)", to="J2 pin 5 (PCB proposal)", dom="3V3_2", sleep="-", note="PCB PROPOSAL. Shares the net with U1 IO7. Programmer pulls it low through an open-drain stage only."),
- dict(cat="caution", net="GND", frm="U2 GND", to="J2 pin 1 (PCB proposal)", dom="GND", sleep="-", note="PCB PROPOSAL. J2 carries no 3V3: the Node is already powered from 3V3_2."),
+ # Node EN (pin 2) has no net: it is not connected to the Feather or to any header.
+ # ---- optional flashing header (not required: the Node is pulled out and flashed over its own USB)
+ dict(cat="caution", net="NODE_TXD0", frm="U2 IO1 (TX0, pin 35)", to="J2 pin 2 (optional)", dom="3V3_2", sleep="-",
+      note="OPTIONAL header, not required (Node USB is not accessible in the enclosure; the Node is removed and flashed over its own USB). ROM loader is UART0 only; the Feather link (UART2 pins 16/17) cannot flash. No EN pin on J2."),
+ dict(cat="caution", net="NODE_RXD0", frm="U2 IO3 (RX0, pin 34)", to="J2 pin 3 (optional)", dom="3V3_2", sleep="-", note="OPTIONAL. No EN on J2."),
+ dict(cat="caution", net="NODE_IO0", frm="U2 IO0 (pin 25)", to="J2 pin 4 (optional)", dom="3V3_2", sleep="-", note="OPTIONAL. Shares the net with U1 IO7. Programmer pulls it low through an open-drain stage only."),
+ dict(cat="caution", net="GND", frm="U2 GND", to="J2 pin 1 (optional)", dom="GND", sleep="-", note="OPTIONAL. J2 carries no 3V3 (Node is already powered from 3V3_2) and no EN."),
  # ---- on-board fixed
  dict(cat="onboard", net="(on-board)", frm="U1 IO2", to="MAX17048 ALRT", dom="-", sleep="-", note="BATTERY_INT, input pull-up. Not a header pin, not an ADC."),
  dict(cat="onboard", net="(on-board)", frm="U1 IO34", to="VBUS sense", dom="-", sleep="-", note="CHARGE_SENSE_PIN, USB present."),
@@ -99,16 +97,19 @@ NETS = [
 ]
 
 # ---- items for Cain to confirm ---------------------------------------------------------------
+CONFIRMED = [
+ "Node supply: 3V3_2 into the Node 3V3 pin (not 5 V). More efficient than boost then the Node's AMS1117, and fewer parts. Still check the NCP167 current rating against the total 3V3_2 load.",
+ "HAT 3V3 pins 1 and 17 are both on 3V3_2.",
+ "I2C: no pull-ups on any rail. The IMU breakout has its own on its VCC, which is 3V3_2.",
+ "Node USB is not accessible in the enclosure; the Node is removed and flashed over its own USB. Do not plug USB in while the Node is installed.",
+ "Node EN has no connection (no net). A PCB flash header is optional, not required, and does not include EN.",
+]
 CONFIRM = [
  "Boost part: docs now say Pololu S7V8F5 (#2123, 'reg09b'); the old docs said S13V10F5 (#4083). Confirm S7V8F5, and that VIN is the Feather BAT pad (not USB 5 V).",
- "Node supply: confirm the Node is fed on its 3V3 pin (not 5V/VIN) from 3V3_2. Firmware, header and Node docs say 3V3; the rev 3 PDF proposed 5 V from the boost.",
- "HAT 3V3: confirm both HAT pins 1 and 17 are on 3V3_2 (the old docs had pin 17 as the display feed).",
  "Button pull-ups: firmware assumes none external (config.cpp: 'Buttons have no external pull-ups', BTN_INTERNALPULLUP, RTC pull-ups kept on in sleep). 3V3_2 is off in sleep and A still wakes it, which points at the internal pull-ups, but check the HAT schematic before copying any pull-up into the PCB.",
- "I2C pull-ups: which rail are SDA/SCL (IO8/IO9) pulled to? If the Feather's own pull-ups are on 3V3_1 they will bias the unpowered IMU through its ESD diodes during sleep (a leakage path to check). The GY-521 board has its own pull-ups to 3V3_2.",
  "MAX17048: it is on the Feather and must stay powered in sleep (it is not on 3V3_2). Confirm.",
  "LDO2 load and heat: 3V3_2 now carries the Node (80-150 mA idle, 250-400 mA BT peaks), the HAT logic and backlight, SD (up to about 100 mA), IMU, NeoPixel and the 0.7 mA SHDN pulldown. These are estimates; check the NCP167 datasheet (700 mA, dropout and thermal at Vin 5 V from USB) before relying on it.",
  "'3V3_2 LED caveat': I read it as: any LED on 3V3_2 (Feather NeoPixel, Node power LED, breakout LEDs) is lit all the time the Feather is awake, including while the Node is deep-asleep, and is dark in sleep so it cannot show charge/sleep state. Tell me if you meant something else.",
- "Node USB backfeed: if the Node's own USB is plugged in while it is also fed from 3V3_2, its onboard regulator can drive 3V3_2 while the Feather sleeps, which holds the boost SHDN high. This is inferred, not tested.",
  "Boost start-up: AMP_EN waits 50 ms after LDO2 rises. Check on a scope that V5 is up by then; if not, raise AMP_EN_AFTER_BOOST_MS.",
  "Feather header physical order (pin positions on the page 3 drawing) is carried from rev 3 (checked against the UM KiCad symbol on 30 Oct). Re-check against the FeatherS3[D] footprint before layout.",
  "SD module: still the Core Electronics CE09444 (VCC, CS, MOSI, CLK, MISO, GND)? Does its socket have its own CS pull-up?",

@@ -37,9 +37,10 @@ This file is intentionally **only pending work**. Completed items are tracked in
 - **Play/pause in Bluetooth receive**: `AVRCP TOGGLE` exists on both sides
   (`btcompanion_rxAvrcpToggle()`), but no button or remote is mapped to it yet.
 - **April's PCB**: draw the schematic and lay out the board from [APRILS_SPEAKER_HARDWARE.md](APRILS_SPEAKER_HARDWARE.md)
-  and the wiring PDF (rev 4): resolve its "To confirm" list, add the Node UART0 + EN + IO0 flash header, decide the fate of
-  the broken `/set?nodeflash=1` bridge. The hand-wired pin map, 3V3_2 power wiring and Node sleep/wake are bench-verified
-  (7 Dec 2026).
+  and the wiring PDF (rev 5): resolve its "Still to confirm" list and decide the fate of the broken `/set?nodeflash=1`
+  bridge. The hand-wired pin map, 3V3_2 power wiring (HAT 1+17, IMU, SD, Node 3V3, boost SHDN) and Node sleep/wake are
+  bench-verified (7 Dec 2026). A PCB UART0 flash header is optional (no EN); the Node is pulled out and flashed over its
+  own USB.
 - Speed up BT send connect (can take ~30 s depending on the speaker).
 - AVRCP controls from the headphones/speaker buttons in send mode (play/pause, skip, volume).
 

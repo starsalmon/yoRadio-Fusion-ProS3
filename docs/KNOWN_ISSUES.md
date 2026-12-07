@@ -46,8 +46,9 @@ issues, some are ESP32-S3 specific, and some come from this fork.
   [APRILS_SPEAKER.md](APRILS_SPEAKER.md#bt-companion)). `BT_COMPANION_PINS_TODO` is not set for this board.
 - **April**: the Node cannot be flashed through the Feather. `/set?nodeflash=1` bridges Feather IO43/IO44 to the
   Node's UART2 (IO16/IO17), but the ESP32 ROM loader only listens on UART0 (IO1/IO3), so it fails ("No serial data
-  received") and takes WiFi/audio down for 30 s to 5 min. Flash the Node over its own USB; the PCB should route the
-  Node's UART0 + EN + IO0 to a header ([APRILS_SPEAKER_HARDWARE.md](APRILS_SPEAKER_HARDWARE.md#flashing-the-node)).
+  received") and takes WiFi/audio down for 30 s to 5 min. Flash the Node by removing it and using its own USB (not
+  accessible in the enclosure). A PCB UART0 header is optional and does not include EN
+  ([APRILS_SPEAKER_HARDWARE.md](APRILS_SPEAKER_HARDWARE.md#flashing-the-node)).
 - **April**: the PCB is not laid out yet. The current pin map, 3V3_2 power wiring (HAT, IMU, SD, Node, boost SHDN)
   and battery readings run on the hand-wired build; open questions are listed in
   [APRILS_SPEAKER_HARDWARE.md](APRILS_SPEAKER_HARDWARE.md#to-confirm-cain).

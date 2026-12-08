@@ -2,6 +2,7 @@
 #define BACKLIGHT_PLUGIN_H
 
 #include "../../pluginsManager/pluginsManager.h"
+#include "../../core/options.h"   // ALS_ANALOG_ENABLE (board header via myoptions.h) before the guarded declaration below
 
 class BacklightPlugin : public Plugin {
   public:
@@ -29,6 +30,9 @@ class BacklightPlugin : public Plugin {
 
   private:
     void tick();
+#if defined(ALS_ANALOG_ENABLE) && (ALS_ANALOG_ENABLE != 0)
+    void alsAnalogTick();
+#endif
 
     uint32_t      lastActivity = 0;
     uint32_t      lastFadeStep = 0;

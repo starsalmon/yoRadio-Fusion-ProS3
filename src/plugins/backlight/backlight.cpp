@@ -208,7 +208,10 @@ static bool alsAnalogSample(uint32_t now, bool seed) {
   if (s_alsLock) return false;
   s_alsLock = true;
   if (!s_alsSeeded) {
-    pinMode(ALS_ANALOG_PIN, INPUT);
+    // Arduino-ESP32 3.x: pinMode() claims the pin as a GPIO, so a following analogSetPinAttenuation()
+    // logs "Pin is not configured as analog channel". One throw-away analogReadMilliVolts() attaches the
+    // pin to the ADC oneshot driver first; then the attenuation can be set (default is 11 dB anyway).
+    (void)analogReadMilliVolts(ALS_ANALOG_PIN);
     analogSetPinAttenuation(ALS_ANALOG_PIN, ADC_11db);  // ~0..3.1 V
   }
   const uint16_t mv = alsReadMv();
@@ -316,17 +319,72 @@ void BacklightPlugin::wake() {
     state = WAIT;
 }
 
+#if defined(ALS_ANALOG_ENABLE) && (ALS_ANALOG_ENABLE != 0)
+// Analog ALS: one sample per ALS_ANALOG_SAMPLE_MS, then one ramp step towards
+// min(user brightness, ambient limit). Never while dimmed/fading (wake() re-applies the limit).
+// Called from tick() in every display mode. In SCREENBLANK / panel asleep the sensor is still sampled
+// (EMA stays current) but nothing is written to the backlight.
+void BacklightPlugin::alsAnalogTick() {
+  const bool dimEnabled = (config.store.blDimEnable != 0);
+  const uint32_t now = millis();
+  // Analog ALS: one sample per ALS_ANALOG_SAMPLE_MS, then one ramp step towards
+  // min(user brightness, ambient limit). Never while dimmed/fading (wake() re-applies the limit).
+  if (alsAnalogSample(now, false)) {
+      const bool blanked = (display.mode() == SCREENBLANK) || display.panelAsleep;
+    if (!blanked && (!dimEnabled || state == WAIT)) {
+          const int cap  = normalBrightness ? (int)normalBrightness : (int)config.store.brightness;
+          const int amb  = config.store.alsEnable ? (int)s_alsTargetPct : 100;
+          const int want = min(cap, amb);
+          const int cur  = (int)currentBrightness;
+          if (cur != want) {
+              int next = cur;
+              if (cur < want) next = min(want, cur + (int)ALS_ANALOG_RAMP_UP);
+              else            next = max(want, cur - (int)ALS_ANALOG_RAMP_DOWN);
+              currentBrightness = (uint8_t)next;
+              config.setBrightnessRaw(currentBrightness);
+          }
+      }
+#if ALS_ANALOG_DIAG_LOG
+      {
+          static uint32_t s_lastLogMs = 0;
+          static uint16_t s_lastMv = 0;
+          static uint8_t  s_lastTgt = 255, s_lastCur = 255;
+          const bool changed = (abs((int)s_alsRawMv - (int)s_lastMv) >= 20) ||
+                               (s_alsTargetPct != s_lastTgt) || (currentBrightness != s_lastCur);
+          if (changed && (s_lastLogMs == 0 || (uint32_t)(now - s_lastLogMs) >= 2000u)) {
+              s_lastLogMs = now;
+              s_lastMv = s_alsRawMv;
+              s_lastTgt = s_alsTargetPct;
+              s_lastCur = currentBrightness;
+              Serial.printf("[ALS] raw=%umV ema=%umV tgt=%u%% user=%u%% cur=%u%% en=%d state=%d\n",
+                            (unsigned)s_alsRawMv, (unsigned)lroundf(s_alsEmaMv), (unsigned)s_alsTargetPct,
+                            (unsigned)(normalBrightness ? normalBrightness : config.store.brightness),
+                            (unsigned)currentBrightness, (int)config.store.alsEnable, (int)state);
+          }
+      }
+#endif
+  }
+}
+#endif
+
+
 void BacklightPlugin::tick() {
     const bool dimEnabled = (config.store.blDimEnable != 0);
 
     // baseline brightness rögzítés
     if (!brightnessCaptured) {
         normalBrightness = config.store.brightness;
-        currentBrightness = normalBrightness;
+        currentBrightness = alsCapPct(normalBrightness);  // boot write was ALS-limited; do not ramp from the user value
         brightnessCaptured = true;
         lastActivity = millis();
     }
 
+#if defined(ALS_ANALOG_ENABLE) && (ALS_ANALOG_ENABLE != 0)
+    // Analog ALS runs in every display mode, including SCREENSAVER (adjust) and SCREENBLANK / panel asleep
+    // (sample only: the backlight stays off, the smoothed value is current when the screen wakes).
+    alsAnalogTick();
+    if (display.mode() == SCREENSAVER) return;
+#endif
     if (display.mode() == SCREENSAVER || display.mode() == SCREENBLANK) return;
     if (network.status == SOFT_AP) return;
     if (!display.ready()) return;
@@ -402,45 +460,6 @@ void BacklightPlugin::tick() {
             }
 #endif
         }
-    }
-#endif
-
-#if defined(ALS_ANALOG_ENABLE) && (ALS_ANALOG_ENABLE != 0)
-    // Analog ALS: one sample per ALS_ANALOG_SAMPLE_MS, then one ramp step towards
-    // min(user brightness, ambient limit). Never while dimmed/fading (wake() re-applies the limit).
-    if (alsAnalogSample(now, false)) {
-        if (!dimEnabled || state == WAIT) {
-            const int cap  = normalBrightness ? (int)normalBrightness : (int)config.store.brightness;
-            const int amb  = config.store.alsEnable ? (int)s_alsTargetPct : 100;
-            const int want = min(cap, amb);
-            const int cur  = (int)currentBrightness;
-            if (cur != want) {
-                int next = cur;
-                if (cur < want) next = min(want, cur + (int)ALS_ANALOG_RAMP_UP);
-                else            next = max(want, cur - (int)ALS_ANALOG_RAMP_DOWN);
-                currentBrightness = (uint8_t)next;
-                config.setBrightnessRaw(currentBrightness);
-            }
-        }
-#if ALS_ANALOG_DIAG_LOG
-        {
-            static uint32_t s_lastLogMs = 0;
-            static uint16_t s_lastMv = 0;
-            static uint8_t  s_lastTgt = 255, s_lastCur = 255;
-            const bool changed = (abs((int)s_alsRawMv - (int)s_lastMv) >= 20) ||
-                                 (s_alsTargetPct != s_lastTgt) || (currentBrightness != s_lastCur);
-            if (changed && (s_lastLogMs == 0 || (uint32_t)(now - s_lastLogMs) >= 2000u)) {
-                s_lastLogMs = now;
-                s_lastMv = s_alsRawMv;
-                s_lastTgt = s_alsTargetPct;
-                s_lastCur = currentBrightness;
-                Serial.printf("[ALS] raw=%umV ema=%umV tgt=%u%% user=%u%% cur=%u%% en=%d state=%d\n",
-                              (unsigned)s_alsRawMv, (unsigned)lroundf(s_alsEmaMv), (unsigned)s_alsTargetPct,
-                              (unsigned)(normalBrightness ? normalBrightness : config.store.brightness),
-                              (unsigned)currentBrightness, (int)config.store.alsEnable, (int)state);
-            }
-        }
-#endif
     }
 #endif
 

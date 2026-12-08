@@ -2438,6 +2438,9 @@ void Config::setBrightnessRaw(uint8_t percent) {
 
   // Hardware only: do not persist to config/store.
   if (display.panelAsleep) return;  // backlight on + panel asleep = white screen
+#if ALS_ANALOG_ENABLE
+  percent = alsLimitPct(percent);  // every backlight write is capped by the ambient-light limit (0 stays 0)
+#endif
   analogWrite(BRIGHTNESS_PIN, map(percent, 0, 100, 0, 255));
   // Called from plugin/ticker tasks: if deepsleep() set the flag while we were writing, undo it.
   if (display.panelAsleep) analogWrite(BRIGHTNESS_PIN, 0);

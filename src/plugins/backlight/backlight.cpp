@@ -119,6 +119,129 @@ static uint8_t bhLuxToBrightnessPct(uint16_t lux_x10, uint8_t userCapPct) {
 } // namespace
 #endif // BH1750_ENABLE
 
+
+// ---- Optional analog ambient light sensor (FeatherS3[D] onboard ALS-PT19 on IO4 / ADC1_CH3) ----
+// Reuses this plugin: the user's brightness (web/HA slider) stays the MAXIMUM, the sensor only dims below it.
+// Pipeline: oversampled analogReadMilliVolts -> EMA -> log-scale map -> hysteresis latch -> slow ramp.
+// The PT19 phototransistor is read across a 100k load (not lux): the span below is in raw mV and must be
+// tuned on the bench using the "[ALS]" log line / "als_raw_mv" MQTT topic.
+#if defined(ALS_ANALOG_ENABLE) && (ALS_ANALOG_ENABLE != 0)
+#ifndef ALS_ANALOG_PIN
+  #define ALS_ANALOG_PIN 4
+#endif
+#ifndef ALS_ANALOG_SAMPLE_MS
+  #define ALS_ANALOG_SAMPLE_MS 400u      // sample period (the plugin ticker runs every 0.5 s / 1 s, so effective ~0.5 s)
+#endif
+#ifndef ALS_ANALOG_OVERSAMPLE
+  #define ALS_ANALOG_OVERSAMPLE 8        // ADC reads averaged per sample
+#endif
+#ifndef ALS_ANALOG_EMA_X100
+  #define ALS_ANALOG_EMA_X100 15         // 0..100 per sample; 15 @ ~0.5 s is a ~3 s time constant
+#endif
+#ifndef ALS_ANALOG_MV_DARK
+  #define ALS_ANALOG_MV_DARK 40.0f       // at/below this -> ALS_ANALOG_MIN_PCT
+#endif
+#ifndef ALS_ANALOG_MV_BRIGHT
+  #define ALS_ANALOG_MV_BRIGHT 1800.0f   // at/above this -> ALS_ANALOG_MAX_PCT
+#endif
+#ifndef ALS_ANALOG_MIN_PCT
+  #define ALS_ANALOG_MIN_PCT 10          // floor: the screen never goes fully dark
+#endif
+#ifndef ALS_ANALOG_MAX_PCT
+  #define ALS_ANALOG_MAX_PCT 100
+#endif
+#ifndef ALS_ANALOG_GAMMA
+  #define ALS_ANALOG_GAMMA 1.0f          // applied on top of the log scale; <1 brighter in the dark, >1 darker
+#endif
+#ifndef ALS_ANALOG_HYST_PCT
+  #define ALS_ANALOG_HYST_PCT 4          // target only moves when the mapped value differs by at least this
+#endif
+#ifndef ALS_ANALOG_RAMP_UP
+  #define ALS_ANALOG_RAMP_UP 2           // % per sample towards brighter
+#endif
+#ifndef ALS_ANALOG_RAMP_DOWN
+  #define ALS_ANALOG_RAMP_DOWN 1         // % per sample towards darker (slower)
+#endif
+#ifndef ALS_ANALOG_DIAG_LOG
+  #define ALS_ANALOG_DIAG_LOG 1          // serial "[ALS] ..." line on change, at most every 2 s
+#endif
+#if (ALS_ANALOG_MIN_PCT > ALS_ANALOG_MAX_PCT) || (ALS_ANALOG_MAX_PCT > 100)
+  #error "ALS_ANALOG_MIN_PCT must be <= ALS_ANALOG_MAX_PCT <= 100"
+#endif
+
+namespace {
+static bool     s_alsLock = false;          // try-lock: on_ticker runs on two cores (0.5 s on display, 1 s on player)
+static bool     s_alsSeeded = false;
+static uint32_t s_alsLastMs = 0;
+static float    s_alsEmaMv = 0.0f;
+static uint16_t s_alsRawMv = 0;             // last oversampled reading (unsmoothed)
+static uint8_t  s_alsTargetPct = 100;       // latched (hysteresis) ambient limit; 100 until first sample
+
+static uint16_t alsReadMv() {
+  uint32_t sum = 0;
+  for (uint8_t i = 0; i < ALS_ANALOG_OVERSAMPLE; i++) sum += analogReadMilliVolts(ALS_ANALOG_PIN);
+  return (uint16_t)(sum / ALS_ANALOG_OVERSAMPLE);
+}
+
+static uint8_t alsMvToPct(float mv) {
+  if (mv < ALS_ANALOG_MV_DARK) mv = ALS_ANALOG_MV_DARK;
+  if (mv > ALS_ANALOG_MV_BRIGHT) mv = ALS_ANALOG_MV_BRIGHT;
+  float n = logf(mv / ALS_ANALOG_MV_DARK) / logf(ALS_ANALOG_MV_BRIGHT / ALS_ANALOG_MV_DARK);
+  n = powf(n, ALS_ANALOG_GAMMA);
+  float pct = (float)ALS_ANALOG_MIN_PCT + n * (float)(ALS_ANALOG_MAX_PCT - ALS_ANALOG_MIN_PCT);
+  int ip = (int)lroundf(pct);
+  if (ip < ALS_ANALOG_MIN_PCT) ip = ALS_ANALOG_MIN_PCT;
+  if (ip > ALS_ANALOG_MAX_PCT) ip = ALS_ANALOG_MAX_PCT;
+  return (uint8_t)ip;
+}
+
+// Latch with hysteresis; the extremes (floor/ceiling) are always reachable.
+static void alsLatchTarget(uint8_t mapped) {
+  const int d = abs((int)mapped - (int)s_alsTargetPct);
+  const bool extreme = (mapped == ALS_ANALOG_MIN_PCT || mapped == ALS_ANALOG_MAX_PCT);
+  if (d >= ALS_ANALOG_HYST_PCT || (extreme && d > 0)) s_alsTargetPct = mapped;
+}
+
+// Take one sample if due (or forced to seed). Returns true when this call took a new sample.
+static bool alsAnalogSample(uint32_t now, bool seed) {
+  if (!seed && s_alsSeeded && (uint32_t)(now - s_alsLastMs) < (uint32_t)ALS_ANALOG_SAMPLE_MS) return false;
+  if (s_alsLock) return false;
+  s_alsLock = true;
+  if (!s_alsSeeded) {
+    pinMode(ALS_ANALOG_PIN, INPUT);
+    analogSetPinAttenuation(ALS_ANALOG_PIN, ADC_11db);  // ~0..3.1 V
+  }
+  const uint16_t mv = alsReadMv();
+  s_alsRawMv = mv;
+  s_alsLastMs = now;
+  if (!s_alsSeeded) {
+    s_alsEmaMv = (float)mv;
+    s_alsTargetPct = alsMvToPct(s_alsEmaMv);
+    s_alsSeeded = true;
+  } else {
+    const float a = (float)ALS_ANALOG_EMA_X100 / 100.0f;
+    s_alsEmaMv += a * ((float)mv - s_alsEmaMv);
+    alsLatchTarget(alsMvToPct(s_alsEmaMv));
+  }
+  s_alsLock = false;
+  return true;
+}
+} // namespace
+
+// Latest ambient brightness limit (100 = no limit). Seeds itself on first use so the very first backlight
+// write after boot/wake is already ambient-limited (no full-brightness flash in a dark room).
+uint8_t backlightAlsCeilingPct() {
+  if (!config.store.alsEnable) return 100;
+  if (!s_alsSeeded) alsAnalogSample(millis(), true);
+  return s_alsSeeded ? s_alsTargetPct : 100;
+}
+uint16_t backlightAlsRawMv() { return s_alsSeeded ? s_alsRawMv : 0; }
+uint16_t backlightAlsSmoothMv() { return s_alsSeeded ? (uint16_t)lroundf(s_alsEmaMv) : 0; }
+static inline uint8_t alsCapPct(uint8_t p) { const uint8_t c = backlightAlsCeilingPct(); return p < c ? p : c; }
+#else
+static inline uint8_t alsCapPct(uint8_t p) { return p; }
+#endif // ALS_ANALOG_ENABLE
+
 void backlightPluginInit() {
     pm.add(&backlightPlugin);
    if (!config.store.blDimLevel)    config.store.blDimLevel = DEFAULT_DIM_LEVEL;
@@ -152,6 +275,7 @@ void BacklightPlugin::setUserBrightness(uint8_t pct, bool save) {
 
     config.store.brightness = pct;
     config.setBrightness(save);
+    currentBrightness = alsCapPct(pct);  // hardware was written ambient-limited (analog ALS builds)
 
     lastUiWakeMs = millis();
     lastActivity = millis();
@@ -180,7 +304,7 @@ void BacklightPlugin::wake() {
         brightnessCaptured = true;
     }
 
-    currentBrightness = normalBrightness;
+    currentBrightness = alsCapPct(normalBrightness);
     targetBrightness  = normalBrightness;
 
     // Hardware only (do not overwrite the user's brightness setting).
@@ -281,6 +405,45 @@ void BacklightPlugin::tick() {
     }
 #endif
 
+#if defined(ALS_ANALOG_ENABLE) && (ALS_ANALOG_ENABLE != 0)
+    // Analog ALS: one sample per ALS_ANALOG_SAMPLE_MS, then one ramp step towards
+    // min(user brightness, ambient limit). Never while dimmed/fading (wake() re-applies the limit).
+    if (alsAnalogSample(now, false)) {
+        if (!dimEnabled || state == WAIT) {
+            const int cap  = normalBrightness ? (int)normalBrightness : (int)config.store.brightness;
+            const int amb  = config.store.alsEnable ? (int)s_alsTargetPct : 100;
+            const int want = min(cap, amb);
+            const int cur  = (int)currentBrightness;
+            if (cur != want) {
+                int next = cur;
+                if (cur < want) next = min(want, cur + (int)ALS_ANALOG_RAMP_UP);
+                else            next = max(want, cur - (int)ALS_ANALOG_RAMP_DOWN);
+                currentBrightness = (uint8_t)next;
+                config.setBrightnessRaw(currentBrightness);
+            }
+        }
+#if ALS_ANALOG_DIAG_LOG
+        {
+            static uint32_t s_lastLogMs = 0;
+            static uint16_t s_lastMv = 0;
+            static uint8_t  s_lastTgt = 255, s_lastCur = 255;
+            const bool changed = (abs((int)s_alsRawMv - (int)s_lastMv) >= 20) ||
+                                 (s_alsTargetPct != s_lastTgt) || (currentBrightness != s_lastCur);
+            if (changed && (s_lastLogMs == 0 || (uint32_t)(now - s_lastLogMs) >= 2000u)) {
+                s_lastLogMs = now;
+                s_lastMv = s_alsRawMv;
+                s_lastTgt = s_alsTargetPct;
+                s_lastCur = currentBrightness;
+                Serial.printf("[ALS] raw=%umV ema=%umV tgt=%u%% user=%u%% cur=%u%% en=%d state=%d\n",
+                              (unsigned)s_alsRawMv, (unsigned)lroundf(s_alsEmaMv), (unsigned)s_alsTargetPct,
+                              (unsigned)(normalBrightness ? normalBrightness : config.store.brightness),
+                              (unsigned)currentBrightness, (int)config.store.alsEnable, (int)state);
+            }
+        }
+#endif
+    }
+#endif
+
     // In "ambient only" mode (dimming disabled), we're done.
     if (!dimEnabled) return;
 
@@ -327,9 +490,9 @@ void BacklightPlugin::restoreNow() {
     brightnessCaptured = true;
   }
 
-  currentBrightness = normalBrightness;
+  currentBrightness = alsCapPct(normalBrightness);
   targetBrightness  = normalBrightness;
-  config.setBrightnessRaw(normalBrightness);
+  config.setBrightnessRaw(currentBrightness);
 
   lastActivity = millis();
   lastFadeStep = millis();

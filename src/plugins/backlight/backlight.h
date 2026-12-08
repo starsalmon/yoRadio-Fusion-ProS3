@@ -50,6 +50,13 @@ class BacklightPlugin : public Plugin {
 };
 
 void backlightPluginInit();
+
+#if defined(ALS_ANALOG_ENABLE) && (ALS_ANALOG_ENABLE != 0)
+// Analog ALS (April's FeatherS3[D] ALS-PT19, IO4). Ceiling = ambient brightness limit in % (100 = none).
+uint8_t  backlightAlsCeilingPct();
+uint16_t backlightAlsRawMv();     // last unsmoothed reading, mV (0 before the first sample)
+uint16_t backlightAlsSmoothMv();  // EMA-smoothed reading, mV
+#endif
 extern BacklightPlugin backlightPlugin;
 
 

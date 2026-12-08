@@ -175,6 +175,11 @@ void Config::init() {
 
   // ALS / ambient auto-brightness runtime knobs.
   if (store.alsEnable > 1) store.alsEnable = 0;
+#if ALS_ANALOG_ENABLE
+  // Analog ALS builds (April): auto brightness is on at every boot (RAM only, EEPROM untouched);
+  // the HA "als_enable" switch can still turn it off for the current session.
+  store.alsEnable = 1;
+#endif
   if (store.alsMinPct > 100) store.alsMinPct = 100;
   if (store.alsMaxPct > 100) store.alsMaxPct = 100;
   if (store.alsMinPct > store.alsMaxPct) store.alsMinPct = store.alsMaxPct;
@@ -2389,6 +2394,13 @@ bool Config::initNetwork() {
   return true;
 }
 
+#if ALS_ANALOG_ENABLE && BRIGHTNESS_PIN != 255
+uint8_t backlightAlsCeilingPct();  // backlight.cpp: latest ambient-light brightness limit (100 = no limit)
+static inline uint8_t alsLimitPct(uint8_t pct) { const uint8_t c = backlightAlsCeilingPct(); return pct < c ? pct : c; }
+#else
+static inline uint8_t alsLimitPct(uint8_t pct) { return pct; }
+#endif
+
 void Config::setBrightness(bool dosave){
 #if BRIGHTNESS_PIN!=255
   if (display.panelAsleep || (!store.dspon && dosave)) {
@@ -2398,7 +2410,7 @@ void Config::setBrightness(bool dosave){
     setDspOn(true, dosave);
     return;
   }
-  analogWrite(BRIGHTNESS_PIN, map(store.brightness, 0, 100, 0, 255));
+  analogWrite(BRIGHTNESS_PIN, map(alsLimitPct(store.brightness), 0, 100, 0, 255));
   if (display.panelAsleep) { analogWrite(BRIGHTNESS_PIN, 0); return; }  // raced deepsleep() on the display task
   if(!store.dspon) store.dspon = true;
   if(dosave){
@@ -2456,7 +2468,7 @@ void Config::setDspOn(bool dspon, bool saveval){
   }else{
     display.wakeup();
 #if BRIGHTNESS_PIN!=255
-  analogWrite(BRIGHTNESS_PIN, map(store.brightness, 0, 100, 0, 255));
+  analogWrite(BRIGHTNESS_PIN, map(alsLimitPct(store.brightness), 0, 100, 0, 255));
 #endif
   }
 }

@@ -38,4 +38,5 @@ id,net,from,to,domain,in_sleep,category,notes
 37,(on-board),U1 IO39,LDO2 enable (NCP167BMX330TBG),-,held LOW,onboard,Pad-held low through deep sleep (gpio_hold).
 38,(on-board),U1 IO40,RGB NeoPixel data,3V3_2,dark,onboard,The NeoPixel is powered from LDO2: dark in sleep.
 39,(on-board),U1 IO41,BGS12WN6 RF switch,-,-,onboard,"HIGH = u.FL, LOW = chip antenna. APRIL_USE_EXTERNAL_ANTENNA 1."
-40,(on-board),U1 IO13 / IO4,blue LED / ambient light sensor,-,-,onboard,Unused by firmware (BH1750_ENABLE 0).
+40,(on-board),U1 IO13,blue LED,-,-,onboard,Unused by firmware.
+41,ALS,U1 IO4 (ADC1_CH3),ALS-PT19 ambient light sensor (U2),VDD_SPI (per UM schematic; not 3V3_2),-,onboard,"ALS_ANALOG_PIN 4: auto TFT backlight (ALS_ANALOG_ENABLE 1). Phototransistor read across a 100 k load (R17), raw mV not lux; read with 11 dB attenuation. Needs no enable pin. The sensor looks out of the Feather top: keep the enclosure window/light pipe in front of it. Source: UM FeatherS3[D] schematic P4 (sheet 1, BUTTONS & SENSORS)."

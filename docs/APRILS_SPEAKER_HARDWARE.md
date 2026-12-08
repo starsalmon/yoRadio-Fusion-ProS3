@@ -139,8 +139,21 @@ One row per connection. "In sleep" is the state during Feather deep sleep. Categ
 | 37 | `(on-board)` | U1 IO39 | LDO2 enable (NCP167BMX330TBG) | - | held LOW | Pad-held low through deep sleep (gpio_hold). |
 | 38 | `(on-board)` | U1 IO40 | RGB NeoPixel data | 3V3_2 | dark | The NeoPixel is powered from LDO2: dark in sleep. |
 | 39 | `(on-board)` | U1 IO41 | BGS12WN6 RF switch | - | - | HIGH = u.FL, LOW = chip antenna. APRIL_USE_EXTERNAL_ANTENNA 1. |
-| 40 | `(on-board)` | U1 IO13 / IO4 | blue LED / ambient light sensor | - | - | Unused by firmware (BH1750_ENABLE 0). |
+| 40 | `(on-board)` | U1 IO13 | blue LED | - | - | Unused by firmware. |
+| 41 | `ALS` | U1 IO4 (ADC1_CH3) | ALS-PT19 ambient light sensor (U2) | VDD_SPI (per UM schematic; not 3V3_2) | - | ALS_ANALOG_PIN 4: auto TFT backlight (ALS_ANALOG_ENABLE 1). Phototransistor read across a 100 k load (R17), raw mV not lux; read with 11 dB attenuation. Needs no enable pin. The sensor looks out of the Feather top: keep the enclosure window/light pipe in front of it. Source: UM FeatherS3[D] schematic P4 (sheet 1, BUTTONS & SENSORS). |
 <!-- NETLIST:END -->
+
+### Ambient light sensor (auto backlight)
+
+The FeatherS3[D] has an on-board **ALS-PT19** phototransistor (U2) on **IO4 = ADC1_CH3** (Unexpected Maker FeatherS3[D]
+schematic P4, sheet 1 "BUTTONS & SENSORS": collector to the `VDD_SPI` net, emitter to IO4 with a 100 k resistor R17 to GND; ESPHome's device page
+and the UM helper libraries also list GPIO4 as the light sensor). It has no enable pin. The schematic shows its supply as `VDD_SPI`, not `3V3_2`, so it does not depend on LDO2
+(UM's own wording for the Feather S3 Neo says "LDO2 powers RGB and light sensor", so treat the rail as unconfirmed until measured).
+Firmware: `ALS_ANALOG_ENABLE 1`, `ALS_ANALOG_PIN 4` in `boards/aprils_speaker.h`. The backlight plugin reads it (8x oversampled
+`analogReadMilliVolts`, EMA, log-scale map, hysteresis, slow ramp) and limits `BRIGHTNESS_PIN` (IO10, LEDC PWM via `analogWrite`);
+the web/HA brightness slider is the maximum and the floor is `ALS_ANALOG_MIN_PCT` (10 %). The reading is raw mV across the 100 k load, not lux.
+Tune with the `[ALS]` serial line or the `als_raw_mv` MQTT topic. **Enclosure:** the sensor is a small window on the Feather's top face; the
+PCB/enclosure must leave it with a view of room light (a light pipe or hole), otherwise it will always read dark.
 
 ### Flashing the Node
 

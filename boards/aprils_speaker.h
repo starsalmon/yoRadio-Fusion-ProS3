@@ -290,6 +290,15 @@
 #define FADE_PERIOD 300
 #define BH1750_ENABLE 0
 
+/* Auto backlight from the FeatherS3[D] onboard ALS-PT19 (IO4 = ADC1_CH3). Reuses the backlight plugin:
+ * the web/HA brightness slider stays the maximum, the sensor only dims below it. Tunables (all optional,
+ * defaults in src/plugins/backlight/backlight.cpp): ALS_ANALOG_MV_DARK / _MV_BRIGHT (log-scale span, mV),
+ * ALS_ANALOG_MIN_PCT (floor, never fully dark), ALS_ANALOG_MAX_PCT, ALS_ANALOG_HYST_PCT,
+ * ALS_ANALOG_EMA_X100, ALS_ANALOG_SAMPLE_MS, ALS_ANALOG_RAMP_UP/DOWN, ALS_ANALOG_DIAG_LOG.
+ * Runtime: the existing HA "als_enable" switch turns it off for the session (it is forced on at every boot). */
+#define ALS_ANALOG_ENABLE 1
+#define ALS_ANALOG_PIN 4
+
 #ifndef MQTT_QUIET_LOGS
   #define MQTT_QUIET_LOGS 1
 #endif

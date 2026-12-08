@@ -384,6 +384,12 @@ The connection tables are located here https://github.com/e2002/yoradio#connecti
 #ifndef BRIGHTNESS_PIN
   #define BRIGHTNESS_PIN 255   // BRIGHTNESS Pin
 #endif
+#ifndef ALS_ANALOG_ENABLE
+  #define ALS_ANALOG_ENABLE 0  // analog ambient light sensor -> backlight (April's FeatherS3[D] ALS-PT19 on IO4); tunables in backlight.cpp
+#endif
+#if ALS_ANALOG_ENABLE && defined(BH1750_ENABLE) && (BH1750_ENABLE != 0)
+  #error "ALS_ANALOG_ENABLE and BH1750_ENABLE are mutually exclusive (one ambient light source per build)."
+#endif
 #ifndef PLAYER_FORCE_MONO
   #define PLAYER_FORCE_MONO      false  // mono option - false stereo, true mono
 #endif

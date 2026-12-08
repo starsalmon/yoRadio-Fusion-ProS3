@@ -91,7 +91,8 @@ NETS = [
  dict(cat="onboard", net="(on-board)", frm="U1 IO39", to="LDO2 enable (NCP167BMX330TBG)", dom="-", sleep="held LOW", note="Pad-held low through deep sleep (gpio_hold)."),
  dict(cat="onboard", net="(on-board)", frm="U1 IO40", to="RGB NeoPixel data", dom="3V3_2", sleep="dark", note="The NeoPixel is powered from LDO2: dark in sleep."),
  dict(cat="onboard", net="(on-board)", frm="U1 IO41", to="BGS12WN6 RF switch", dom="-", sleep="-", note="HIGH = u.FL, LOW = chip antenna. APRIL_USE_EXTERNAL_ANTENNA 1."),
- dict(cat="onboard", net="(on-board)", frm="U1 IO13 / IO4", to="blue LED / ambient light sensor", dom="-", sleep="-", note="Unused by firmware (BH1750_ENABLE 0)."),
+ dict(cat="onboard", net="(on-board)", frm="U1 IO13", to="blue LED", dom="-", sleep="-", note="Unused by firmware."),
+ dict(cat="onboard", net="ALS", frm="U1 IO4 (ADC1_CH3)", to="ALS-PT19 ambient light sensor (U2)", dom="VDD_SPI (per UM schematic; not 3V3_2)", sleep="-", note="ALS_ANALOG_PIN 4: auto TFT backlight (ALS_ANALOG_ENABLE 1). Phototransistor read across a 100 k load (R17), raw mV not lux; read with 11 dB attenuation. Needs no enable pin. The sensor looks out of the Feather top: keep the enclosure window/light pipe in front of it. Source: UM FeatherS3[D] schematic P4 (sheet 1, BUTTONS & SENSORS)."),
 ]
 
 # ---- items for Cain to confirm ---------------------------------------------------------------

@@ -469,6 +469,18 @@ static void mqttPublishAlsLuxCurrent(bool force = false) {
   // Publish integer lux (rounded down).
   snprintf(buf, sizeof(buf), "%lu", (unsigned long)(lux_x10 / 10u));
   mqttClient.publish(t2, 0, true, buf);
+#elif defined(ALS_ANALOG_ENABLE) && (ALS_ANALOG_ENABLE != 0)
+  // Analog ALS (April): publish the raw sensor mV (diagnostic only, no HA discovery) for tuning,
+  // only on a >= 25 mV change so the smoothed value does not spam the broker.
+  static int s_lastMv = -1000;
+  const int mv = (int)backlightAlsSmoothMv();
+  if (!force && abs(mv - s_lastMv) < 25) return;
+  s_lastMv = mv;
+  char t2[160];
+  snprintf(t2, sizeof(t2), "%s%s", MQTT_ROOT_TOPIC, "als_raw_mv");
+  char buf[16];
+  snprintf(buf, sizeof(buf), "%d", mv);
+  mqttClient.publish(t2, 0, true, buf);
 #else
   (void)force;
 #endif

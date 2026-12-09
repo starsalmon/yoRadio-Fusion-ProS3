@@ -1,0 +1,17 @@
+{
+  "meta": {
+    "filename": "aprils_speaker.kicad_pro",
+    "version": 1
+  },
+  "sheets": [
+    [
+      "f4408c51-4ce5-5f9a-80be-2fe737e7f7e8",
+      "Root"
+    ]
+  ],
+  "text_variables": {},
+  "libraries": {
+    "pinned_symbol_libs": [],
+    "pinned_footprint_libs": []
+  }
+}

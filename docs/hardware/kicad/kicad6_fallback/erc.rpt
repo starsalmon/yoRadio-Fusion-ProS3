@@ -1,0 +1,80 @@
+ERC report (2026-12-09T16:45:00+1100, Encoding UTF8)
+
+***** Sheet /
+[lib_symbol_issues]: The current configuration does not include the symbol library 'power'
+    ; warning
+    @(50.80 mm, 52.07 mm): Symbol #PWR13 [GND]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'aprils_speaker'
+    ; warning
+    @(63.50 mm, 50.80 mm): Symbol U3 [S7V8F5]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(101.60 mm, 58.42 mm): Symbol R1 [R]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'power'
+    ; warning
+    @(46.99 mm, 107.95 mm): Symbol #PWR14 [GND]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'power'
+    ; warning
+    @(101.60 mm, 67.31 mm): Symbol #PWR16 [GND]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'aprils_speaker'
+    ; warning
+    @(55.88 mm, 114.30 mm): Symbol M1 [MPU6050_GY521]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'power'
+    ; warning
+    @(111.76 mm, 67.31 mm): Symbol #FLG01 [PWR_FLAG]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'power'
+    ; warning
+    @(158.75 mm, 77.47 mm): Symbol #PWR01 [GND]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'aprils_speaker'
+    ; warning
+    @(55.88 mm, 177.80 mm): Symbol M2 [microSD_CE09444]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'power'
+    ; warning
+    @(45.72 mm, 184.15 mm): Symbol #PWR15 [GND]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'aprils_speaker'
+    ; warning
+    @(175.26 mm, 88.90 mm): Symbol U1 [FeatherS3D]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(101.60 mm, 177.80 mm): Symbol R2 [R]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'power'
+    ; warning
+    @(158.75 mm, 200.66 mm): Symbol #PWR02 [GND]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'aprils_speaker'
+    ; warning
+    @(175.26 mm, 190.50 mm): Symbol U2 [NodeMCU32S]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'power'
+    ; warning
+    @(191.77 mm, 198.12 mm): Symbol #PWR03 [GND]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'power'
+    ; warning
+    @(191.77 mm, 213.36 mm): Symbol #PWR04 [GND]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'power'
+    ; warning
+    @(311.15 mm, 97.79 mm): Symbol #PWR05 [GND]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'power'
+    ; warning
+    @(311.15 mm, 118.11 mm): Symbol #PWR06 [GND]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'power'
+    ; warning
+    @(311.15 mm, 135.89 mm): Symbol #PWR07 [GND]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'aprils_speaker'
+    ; warning
+    @(335.28 mm, 111.76 mm): Symbol A1 [PirateAudioHAT]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'power'
+    ; warning
+    @(359.41 mm, 92.71 mm): Symbol #PWR08 [GND]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'power'
+    ; warning
+    @(359.41 mm, 102.87 mm): Symbol #PWR09 [GND]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'power'
+    ; warning
+    @(359.41 mm, 110.49 mm): Symbol #PWR10 [GND]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'power'
+    ; warning
+    @(359.41 mm, 123.19 mm): Symbol #PWR11 [GND]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'power'
+    ; warning
+    @(359.41 mm, 128.27 mm): Symbol #PWR12 [GND]
+
+ ** ERC messages: 25  Errors 0  Warnings 25

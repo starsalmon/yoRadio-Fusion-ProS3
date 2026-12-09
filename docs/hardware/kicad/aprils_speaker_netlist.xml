@@ -1,0 +1,670 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<export version="E">
+  <design>
+    <source>/workspace/aprils-schematic/deliver/kicad/aprils_speaker.kicad_sch</source>
+    <date>2026-12-09T16:45:00+1100</date>
+    <tool>Eeschema 9.0.2+dfsg-1</tool>
+    <sheet number="1" name="/" tstamps="/">
+      <title_block>
+        <title>April's Speaker</title>
+        <company>Cain Davidson</company>
+        <rev>7</rev>
+        <date>2026-12-09</date>
+        <source>aprils_speaker.kicad_sch</source>
+        <comment number="1" value="FeatherS3[D] + Pirate Audio HAT + NodeMCU-32S + Pololu S7V8F5"/>
+        <comment number="2" value="Generated from docs/hardware/aprils-speaker-netlist.csv - footprints not assigned"/>
+        <comment number="3" value=""/>
+        <comment number="4" value=""/>
+        <comment number="5" value=""/>
+        <comment number="6" value=""/>
+        <comment number="7" value=""/>
+        <comment number="8" value=""/>
+        <comment number="9" value=""/>
+      </title_block>
+    </sheet>
+  </design>
+  <components>
+    <comp ref="A1">
+      <value>Pirate Audio 3W Amp HAT</value>
+      <datasheet>https://pinout.xyz</datasheet>
+      <description>Pimoroni Pirate Audio 3W Amp HAT, Raspberry Pi 40-pin header (odd pins left, even pins right)</description>
+      <fields>
+        <field name="Footprint_hint">2x20 2.54 mm female header (Raspberry Pi GPIO)</field>
+        <field name="Footprint"/>
+        <field name="Datasheet">https://pinout.xyz</field>
+        <field name="Description">Pimoroni Pirate Audio 3W Amp HAT, Raspberry Pi 40-pin header (odd pins left, even pins right)</field>
+      </fields>
+      <libsource lib="aprils_speaker" part="PirateAudioHAT" description="Pimoroni Pirate Audio 3W Amp HAT, Raspberry Pi 40-pin header (odd pins left, even pins right)"/>
+      <property name="Footprint_hint" value="2x20 2.54 mm female header (Raspberry Pi GPIO)"/>
+      <property name="Sheetname" value=""/>
+      <property name="Sheetfile" value="aprils_speaker.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>49298eee-e6e3-57ca-adac-51be994eb243</tstamps>
+    </comp>
+    <comp ref="M1">
+      <value>MPU6050 (GY-521)</value>
+      <datasheet>https://invensense.tdk.com/products/motion-tracking/6-axis/mpu-6050/</datasheet>
+      <description>MPU6050 breakout (GY-521 style): VCC GND SCL SDA XDA XCL AD0 INT. Own I2C pull-ups on VCC.</description>
+      <fields>
+        <field name="Footprint_hint">1x8 2.54 mm header</field>
+        <field name="Footprint"/>
+        <field name="Datasheet">https://invensense.tdk.com/products/motion-tracking/6-axis/mpu-6050/</field>
+        <field name="Description">MPU6050 breakout (GY-521 style): VCC GND SCL SDA XDA XCL AD0 INT. Own I2C pull-ups on VCC.</field>
+      </fields>
+      <libsource lib="aprils_speaker" part="MPU6050_GY521" description="MPU6050 breakout (GY-521 style): VCC GND SCL SDA XDA XCL AD0 INT. Own I2C pull-ups on VCC."/>
+      <property name="Footprint_hint" value="1x8 2.54 mm header"/>
+      <property name="Sheetname" value=""/>
+      <property name="Sheetfile" value="aprils_speaker.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>0187aa97-68e8-5050-a220-1ccf4aff3da3</tstamps>
+    </comp>
+    <comp ref="M2">
+      <value>microSD SPI (CE09444)</value>
+      <datasheet>https://core-electronics.com.au</datasheet>
+      <description>Core Electronics CE09444 microSD SPI breakout: VCC CS MOSI CLK MISO GND (order per repo docs). 3.3 V only, no CS pull-up on module.</description>
+      <fields>
+        <field name="Footprint_hint">1x6 2.54 mm header</field>
+        <field name="Footprint"/>
+        <field name="Datasheet">https://core-electronics.com.au</field>
+        <field name="Description">Core Electronics CE09444 microSD SPI breakout: VCC CS MOSI CLK MISO GND (order per repo docs). 3.3 V only, no CS pull-up on module.</field>
+      </fields>
+      <libsource lib="aprils_speaker" part="microSD_CE09444" description="Core Electronics CE09444 microSD SPI breakout: VCC CS MOSI CLK MISO GND (order per repo docs). 3.3 V only, no CS pull-up on module."/>
+      <property name="Footprint_hint" value="1x6 2.54 mm header"/>
+      <property name="Sheetname" value=""/>
+      <property name="Sheetfile" value="aprils_speaker.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>07160095-0b24-551f-8934-ce5af55283ee</tstamps>
+    </comp>
+    <comp ref="R1">
+      <value>4.7k</value>
+      <description>U3 SHDN pulldown: keeps SHDN &lt; 0.4 V when 3V3_2 is off. SHDN is tied directly to 3V3_2 (CSV rows 4/5), so this resistor is also a 3V3_2-to-GND load (0.7 mA awake).</description>
+      <fields>
+        <field name="Footprint_hint">0805 or through-hole 1/4 W resistor</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description">U3 SHDN pulldown: keeps SHDN &lt; 0.4 V when 3V3_2 is off. SHDN is tied directly to 3V3_2 (CSV rows 4/5), so this resistor is also a 3V3_2-to-GND load (0.7 mA awake).</field>
+      </fields>
+      <libsource lib="Device" part="R" description="Resistor"/>
+      <property name="Footprint_hint" value="0805 or through-hole 1/4 W resistor"/>
+      <property name="Sheetname" value=""/>
+      <property name="Sheetfile" value="aprils_speaker.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>d43f04c1-9b37-59ef-a018-3637ad5b2f44</tstamps>
+    </comp>
+    <comp ref="R2">
+      <value>10k</value>
+      <description>SD CS pull-up to 3V3_2 (PCB recommendation, not in the current build; CE09444 has a CS pin but no pull-up).</description>
+      <fields>
+        <field name="Footprint_hint">0805 or through-hole 1/4 W resistor</field>
+        <field name="Footprint"/>
+        <field name="Datasheet"/>
+        <field name="Description">SD CS pull-up to 3V3_2 (PCB recommendation, not in the current build; CE09444 has a CS pin but no pull-up).</field>
+      </fields>
+      <libsource lib="Device" part="R" description="Resistor"/>
+      <property name="Footprint_hint" value="0805 or through-hole 1/4 W resistor"/>
+      <property name="Sheetname" value=""/>
+      <property name="Sheetfile" value="aprils_speaker.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>67401711-83f6-5832-aa8a-0eaebcaec194</tstamps>
+    </comp>
+    <comp ref="U1">
+      <value>FeatherS3[D]</value>
+      <datasheet>https://feathers3.io</datasheet>
+      <description>Unexpected Maker FeatherS3[D] ESP32-S3 Feather (28 header pins; pin numbers are ours: left header 1-16, right header 17-28, USB end at top)</description>
+      <fields>
+        <field name="Footprint_hint">2x female 2.54 mm headers, 1x16 + 1x12 (Feather form factor)</field>
+        <field name="Footprint"/>
+        <field name="Datasheet">https://feathers3.io</field>
+        <field name="Description">Unexpected Maker FeatherS3[D] ESP32-S3 Feather (28 header pins; pin numbers are ours: left header 1-16, right header 17-28, USB end at top)</field>
+      </fields>
+      <libsource lib="aprils_speaker" part="FeatherS3D" description="Unexpected Maker FeatherS3[D] ESP32-S3 Feather (28 header pins; pin numbers are ours: left header 1-16, right header 17-28, USB end at top)"/>
+      <property name="Footprint_hint" value="2x female 2.54 mm headers, 1x16 + 1x12 (Feather form factor)"/>
+      <property name="Sheetname" value=""/>
+      <property name="Sheetfile" value="aprils_speaker.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>9c026eea-1c4b-5fab-b119-51314cc10b2c</tstamps>
+    </comp>
+    <comp ref="U2">
+      <value>NodeMCU-32S</value>
+      <datasheet>https://iotcrazy.com/download/NodeMCU-32S%20Core%20Development%20Board.pdf</datasheet>
+      <description>Ai-Thinker NodeMCU-32S, 38 pins: left header 1-19, right header 20-38 (antenna end at top)</description>
+      <fields>
+        <field name="Footprint_hint">2x 1x19 2.54 mm headers, 25.4 mm row spacing (NodeMCU-32S DIP38)</field>
+        <field name="Footprint"/>
+        <field name="Datasheet">https://iotcrazy.com/download/NodeMCU-32S%20Core%20Development%20Board.pdf</field>
+        <field name="Description">Ai-Thinker NodeMCU-32S, 38 pins: left header 1-19, right header 20-38 (antenna end at top)</field>
+      </fields>
+      <libsource lib="aprils_speaker" part="NodeMCU32S" description="Ai-Thinker NodeMCU-32S, 38 pins: left header 1-19, right header 20-38 (antenna end at top)"/>
+      <property name="Footprint_hint" value="2x 1x19 2.54 mm headers, 25.4 mm row spacing (NodeMCU-32S DIP38)"/>
+      <property name="Sheetname" value=""/>
+      <property name="Sheetfile" value="aprils_speaker.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>5318a70b-5f34-5022-9bec-27b1eca42665</tstamps>
+    </comp>
+    <comp ref="U3">
+      <value>Pololu S7V8F5</value>
+      <datasheet>https://www.pololu.com/product/2123</datasheet>
+      <description>Pololu 5V step-up/step-down regulator S7V8F5 (#2123). Pin order SHDN, VIN, GND, VOUT as in the repo docs; numbering is ours.</description>
+      <fields>
+        <field name="Footprint_hint">1x4 2.54 mm header</field>
+        <field name="Footprint"/>
+        <field name="Datasheet">https://www.pololu.com/product/2123</field>
+        <field name="Description">Pololu 5V step-up/step-down regulator S7V8F5 (#2123). Pin order SHDN, VIN, GND, VOUT as in the repo docs; numbering is ours.</field>
+      </fields>
+      <libsource lib="aprils_speaker" part="S7V8F5" description="Pololu 5V step-up/step-down regulator S7V8F5 (#2123). Pin order SHDN, VIN, GND, VOUT as in the repo docs; numbering is ours."/>
+      <property name="Footprint_hint" value="1x4 2.54 mm header"/>
+      <property name="Sheetname" value=""/>
+      <property name="Sheetfile" value="aprils_speaker.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>80351ec8-68c2-5d1a-a05e-3e437ec2d110</tstamps>
+    </comp>
+  </components>
+  <libparts>
+    <libpart lib="Device" part="R">
+      <description>Resistor</description>
+      <docs>~</docs>
+      <fields>
+        <field name="Reference">R</field>
+        <field name="Value">R</field>
+        <field name="Footprint"/>
+        <field name="Datasheet">~</field>
+        <field name="Description">Resistor</field>
+      </fields>
+      <pins>
+        <pin num="1" name="" type="passive"/>
+        <pin num="2" name="" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="aprils_speaker" part="FeatherS3D">
+      <description>Unexpected Maker FeatherS3[D] ESP32-S3 Feather (28 header pins; pin numbers are ours: left header 1-16, right header 17-28, USB end at top)</description>
+      <docs>https://feathers3.io</docs>
+      <fields>
+        <field name="Reference">U</field>
+        <field name="Value">FeatherS3[D]</field>
+        <field name="Footprint"/>
+        <field name="Datasheet">https://feathers3.io</field>
+        <field name="Description">Unexpected Maker FeatherS3[D] ESP32-S3 Feather (28 header pins; pin numbers are ours: left header 1-16, right header 17-28, USB end at top)</field>
+        <field name="Footprint_hint">2x female 2.54 mm headers, 1x16 + 1x12 (Feather form factor)</field>
+      </fields>
+      <pins>
+        <pin num="1" name="RST" type="passive"/>
+        <pin num="2" name="3V3_LDO1" type="power_out"/>
+        <pin num="3" name="IO0" type="bidirectional"/>
+        <pin num="4" name="GND" type="power_in"/>
+        <pin num="5" name="IO17/A0" type="bidirectional"/>
+        <pin num="6" name="IO18/A1" type="bidirectional"/>
+        <pin num="7" name="IO14/A2" type="bidirectional"/>
+        <pin num="8" name="IO12/A3" type="bidirectional"/>
+        <pin num="9" name="IO6/A4" type="bidirectional"/>
+        <pin num="10" name="IO5/A5" type="bidirectional"/>
+        <pin num="11" name="IO36/SCK" type="bidirectional"/>
+        <pin num="12" name="IO35/MO" type="bidirectional"/>
+        <pin num="13" name="IO37/MI" type="bidirectional"/>
+        <pin num="14" name="IO44/RX" type="bidirectional"/>
+        <pin num="15" name="IO43/TX" type="bidirectional"/>
+        <pin num="16" name="3V3_LDO2" type="power_out"/>
+        <pin num="17" name="BAT" type="power_out"/>
+        <pin num="18" name="EN" type="passive"/>
+        <pin num="19" name="5V" type="passive"/>
+        <pin num="20" name="IO11/D13" type="bidirectional"/>
+        <pin num="21" name="IO10/D12" type="bidirectional"/>
+        <pin num="22" name="IO7/D11" type="bidirectional"/>
+        <pin num="23" name="IO3/D10" type="bidirectional"/>
+        <pin num="24" name="IO1/D9" type="bidirectional"/>
+        <pin num="25" name="IO38/D6" type="bidirectional"/>
+        <pin num="26" name="IO33/D5" type="bidirectional"/>
+        <pin num="27" name="IO9/SCL" type="bidirectional"/>
+        <pin num="28" name="IO8/SDA" type="bidirectional"/>
+      </pins>
+    </libpart>
+    <libpart lib="aprils_speaker" part="MPU6050_GY521">
+      <description>MPU6050 breakout (GY-521 style): VCC GND SCL SDA XDA XCL AD0 INT. Own I2C pull-ups on VCC.</description>
+      <docs>https://invensense.tdk.com/products/motion-tracking/6-axis/mpu-6050/</docs>
+      <fields>
+        <field name="Reference">M</field>
+        <field name="Value">MPU6050 (GY-521)</field>
+        <field name="Footprint"/>
+        <field name="Datasheet">https://invensense.tdk.com/products/motion-tracking/6-axis/mpu-6050/</field>
+        <field name="Description">MPU6050 breakout (GY-521 style): VCC GND SCL SDA XDA XCL AD0 INT. Own I2C pull-ups on VCC.</field>
+        <field name="Footprint_hint">1x8 2.54 mm header</field>
+      </fields>
+      <pins>
+        <pin num="1" name="VCC" type="power_in"/>
+        <pin num="2" name="GND" type="power_in"/>
+        <pin num="3" name="SCL" type="passive"/>
+        <pin num="4" name="SDA" type="passive"/>
+        <pin num="5" name="XDA" type="passive"/>
+        <pin num="6" name="XCL" type="passive"/>
+        <pin num="7" name="AD0" type="passive"/>
+        <pin num="8" name="INT" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="aprils_speaker" part="NodeMCU32S">
+      <description>Ai-Thinker NodeMCU-32S, 38 pins: left header 1-19, right header 20-38 (antenna end at top)</description>
+      <docs>https://iotcrazy.com/download/NodeMCU-32S%20Core%20Development%20Board.pdf</docs>
+      <fields>
+        <field name="Reference">U</field>
+        <field name="Value">NodeMCU-32S</field>
+        <field name="Footprint"/>
+        <field name="Datasheet">https://iotcrazy.com/download/NodeMCU-32S%20Core%20Development%20Board.pdf</field>
+        <field name="Description">Ai-Thinker NodeMCU-32S, 38 pins: left header 1-19, right header 20-38 (antenna end at top)</field>
+        <field name="Footprint_hint">2x 1x19 2.54 mm headers, 25.4 mm row spacing (NodeMCU-32S DIP38)</field>
+      </fields>
+      <pins>
+        <pin num="1" name="3V3" type="power_in"/>
+        <pin num="2" name="EN" type="passive"/>
+        <pin num="3" name="IO36" type="bidirectional"/>
+        <pin num="4" name="IO39" type="bidirectional"/>
+        <pin num="5" name="IO34" type="bidirectional"/>
+        <pin num="6" name="IO35" type="bidirectional"/>
+        <pin num="7" name="IO32" type="bidirectional"/>
+        <pin num="8" name="IO33" type="bidirectional"/>
+        <pin num="9" name="IO25" type="bidirectional"/>
+        <pin num="10" name="IO26" type="bidirectional"/>
+        <pin num="11" name="IO27" type="bidirectional"/>
+        <pin num="12" name="IO14" type="bidirectional"/>
+        <pin num="13" name="IO12" type="bidirectional"/>
+        <pin num="14" name="GND" type="power_in"/>
+        <pin num="15" name="IO13" type="bidirectional"/>
+        <pin num="16" name="IO9/SD2" type="bidirectional"/>
+        <pin num="17" name="IO10/SD3" type="bidirectional"/>
+        <pin num="18" name="IO11/CMD" type="bidirectional"/>
+        <pin num="19" name="5V" type="passive"/>
+        <pin num="20" name="IO6/CLK" type="bidirectional"/>
+        <pin num="21" name="IO7/SD0" type="bidirectional"/>
+        <pin num="22" name="IO8/SD1" type="bidirectional"/>
+        <pin num="23" name="IO15" type="bidirectional"/>
+        <pin num="24" name="IO2" type="bidirectional"/>
+        <pin num="25" name="IO0" type="bidirectional"/>
+        <pin num="26" name="IO4" type="bidirectional"/>
+        <pin num="27" name="IO16/RX2" type="bidirectional"/>
+        <pin num="28" name="IO17/TX2" type="bidirectional"/>
+        <pin num="29" name="IO5" type="bidirectional"/>
+        <pin num="30" name="IO18" type="bidirectional"/>
+        <pin num="31" name="IO19" type="bidirectional"/>
+        <pin num="32" name="GND" type="power_in"/>
+        <pin num="33" name="IO21" type="bidirectional"/>
+        <pin num="34" name="IO3/RX0" type="bidirectional"/>
+        <pin num="35" name="IO1/TX0" type="bidirectional"/>
+        <pin num="36" name="IO22" type="bidirectional"/>
+        <pin num="37" name="IO23" type="bidirectional"/>
+        <pin num="38" name="GND" type="power_in"/>
+      </pins>
+    </libpart>
+    <libpart lib="aprils_speaker" part="PirateAudioHAT">
+      <description>Pimoroni Pirate Audio 3W Amp HAT, Raspberry Pi 40-pin header (odd pins left, even pins right)</description>
+      <docs>https://pinout.xyz</docs>
+      <fields>
+        <field name="Reference">A</field>
+        <field name="Value">Pirate Audio 3W Amp HAT</field>
+        <field name="Footprint"/>
+        <field name="Datasheet">https://pinout.xyz</field>
+        <field name="Description">Pimoroni Pirate Audio 3W Amp HAT, Raspberry Pi 40-pin header (odd pins left, even pins right)</field>
+        <field name="Footprint_hint">2x20 2.54 mm female header (Raspberry Pi GPIO)</field>
+      </fields>
+      <pins>
+        <pin num="1" name="3V3" type="power_in"/>
+        <pin num="2" name="5V" type="power_in"/>
+        <pin num="3" name="GPIO2/SDA" type="passive"/>
+        <pin num="4" name="5V" type="power_in"/>
+        <pin num="5" name="GPIO3/SCL" type="passive"/>
+        <pin num="6" name="GND" type="power_in"/>
+        <pin num="7" name="GPIO4" type="passive"/>
+        <pin num="8" name="GPIO14/TXD" type="passive"/>
+        <pin num="9" name="GND" type="power_in"/>
+        <pin num="10" name="GPIO15/RXD" type="passive"/>
+        <pin num="11" name="GPIO17" type="passive"/>
+        <pin num="12" name="GPIO18/I2S_BCLK" type="passive"/>
+        <pin num="13" name="GPIO27" type="passive"/>
+        <pin num="14" name="GND" type="power_in"/>
+        <pin num="15" name="GPIO22" type="passive"/>
+        <pin num="16" name="GPIO23" type="passive"/>
+        <pin num="17" name="3V3" type="power_in"/>
+        <pin num="18" name="GPIO24/BTN_Y" type="passive"/>
+        <pin num="19" name="GPIO10/LCD_MOSI" type="passive"/>
+        <pin num="20" name="GND" type="power_in"/>
+        <pin num="21" name="GPIO9/LCD_DC" type="passive"/>
+        <pin num="22" name="GPIO25/AMP_EN" type="passive"/>
+        <pin num="23" name="GPIO11/LCD_SCLK" type="passive"/>
+        <pin num="24" name="GPIO8/CE0" type="passive"/>
+        <pin num="25" name="GND" type="power_in"/>
+        <pin num="26" name="GPIO7/LCD_CS" type="passive"/>
+        <pin num="27" name="ID_SD" type="passive"/>
+        <pin num="28" name="ID_SC" type="passive"/>
+        <pin num="29" name="GPIO5/BTN_A" type="passive"/>
+        <pin num="30" name="GND" type="power_in"/>
+        <pin num="31" name="GPIO6/BTN_B" type="passive"/>
+        <pin num="32" name="GPIO12" type="passive"/>
+        <pin num="33" name="GPIO13/LCD_BL" type="passive"/>
+        <pin num="34" name="GND" type="power_in"/>
+        <pin num="35" name="GPIO19/I2S_LRCK" type="passive"/>
+        <pin num="36" name="GPIO16/BTN_X" type="passive"/>
+        <pin num="37" name="GPIO26" type="passive"/>
+        <pin num="38" name="GPIO20" type="passive"/>
+        <pin num="39" name="GND" type="power_in"/>
+        <pin num="40" name="GPIO21/I2S_DIN" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="aprils_speaker" part="S7V8F5">
+      <description>Pololu 5V step-up/step-down regulator S7V8F5 (#2123). Pin order SHDN, VIN, GND, VOUT as in the repo docs; numbering is ours.</description>
+      <docs>https://www.pololu.com/product/2123</docs>
+      <fields>
+        <field name="Reference">U</field>
+        <field name="Value">Pololu S7V8F5</field>
+        <field name="Footprint"/>
+        <field name="Datasheet">https://www.pololu.com/product/2123</field>
+        <field name="Description">Pololu 5V step-up/step-down regulator S7V8F5 (#2123). Pin order SHDN, VIN, GND, VOUT as in the repo docs; numbering is ours.</field>
+        <field name="Footprint_hint">1x4 2.54 mm header</field>
+      </fields>
+      <pins>
+        <pin num="1" name="SHDN" type="input"/>
+        <pin num="2" name="VIN" type="power_in"/>
+        <pin num="3" name="GND" type="power_in"/>
+        <pin num="4" name="VOUT" type="power_out"/>
+      </pins>
+    </libpart>
+    <libpart lib="aprils_speaker" part="microSD_CE09444">
+      <description>Core Electronics CE09444 microSD SPI breakout: VCC CS MOSI CLK MISO GND (order per repo docs). 3.3 V only, no CS pull-up on module.</description>
+      <docs>https://core-electronics.com.au</docs>
+      <fields>
+        <field name="Reference">M</field>
+        <field name="Value">microSD SPI (CE09444)</field>
+        <field name="Footprint"/>
+        <field name="Datasheet">https://core-electronics.com.au</field>
+        <field name="Description">Core Electronics CE09444 microSD SPI breakout: VCC CS MOSI CLK MISO GND (order per repo docs). 3.3 V only, no CS pull-up on module.</field>
+        <field name="Footprint_hint">1x6 2.54 mm header</field>
+      </fields>
+      <pins>
+        <pin num="1" name="VCC" type="power_in"/>
+        <pin num="2" name="CS" type="passive"/>
+        <pin num="3" name="MOSI" type="passive"/>
+        <pin num="4" name="CLK" type="passive"/>
+        <pin num="5" name="MISO" type="passive"/>
+        <pin num="6" name="GND" type="power_in"/>
+      </pins>
+    </libpart>
+  </libparts>
+  <libraries/>
+  <nets>
+    <net code="1" name="/3V3_2" class="Default">
+      <node ref="A1" pin="1" pinfunction="3V3" pintype="power_in"/>
+      <node ref="A1" pin="17" pinfunction="3V3" pintype="power_in"/>
+      <node ref="M1" pin="1" pinfunction="VCC" pintype="power_in"/>
+      <node ref="M2" pin="1" pinfunction="VCC" pintype="power_in"/>
+      <node ref="R1" pin="1" pintype="passive"/>
+      <node ref="R2" pin="2" pintype="passive"/>
+      <node ref="U1" pin="16" pinfunction="3V3_LDO2" pintype="power_out"/>
+      <node ref="U2" pin="1" pinfunction="3V3" pintype="power_in"/>
+      <node ref="U3" pin="1" pinfunction="SHDN" pintype="input"/>
+    </net>
+    <net code="2" name="/AMP_EN" class="Default">
+      <node ref="A1" pin="22" pinfunction="GPIO25/AMP_EN" pintype="passive"/>
+      <node ref="U1" pin="23" pinfunction="IO3/D10" pintype="bidirectional"/>
+    </net>
+    <net code="3" name="/BL_PWM" class="Default">
+      <node ref="A1" pin="33" pinfunction="GPIO13/LCD_BL" pintype="passive"/>
+      <node ref="U1" pin="21" pinfunction="IO10/D12" pintype="bidirectional"/>
+    </net>
+    <net code="4" name="/BTN_A" class="Default">
+      <node ref="A1" pin="29" pinfunction="GPIO5/BTN_A" pintype="passive"/>
+      <node ref="U1" pin="10" pinfunction="IO5/A5" pintype="bidirectional"/>
+    </net>
+    <net code="5" name="/BTN_B" class="Default">
+      <node ref="A1" pin="31" pinfunction="GPIO6/BTN_B" pintype="passive"/>
+      <node ref="U1" pin="9" pinfunction="IO6/A4" pintype="bidirectional"/>
+    </net>
+    <net code="6" name="/BTN_X" class="Default">
+      <node ref="A1" pin="36" pinfunction="GPIO16/BTN_X" pintype="passive"/>
+      <node ref="U1" pin="8" pinfunction="IO12/A3" pintype="bidirectional"/>
+    </net>
+    <net code="7" name="/BTN_Y" class="Default">
+      <node ref="A1" pin="18" pinfunction="GPIO24/BTN_Y" pintype="passive"/>
+      <node ref="U1" pin="20" pinfunction="IO11/D13" pintype="bidirectional"/>
+    </net>
+    <net code="8" name="/BT_UART_RX" class="Default">
+      <node ref="U1" pin="14" pinfunction="IO44/RX" pintype="bidirectional"/>
+      <node ref="U2" pin="28" pinfunction="IO17/TX2" pintype="bidirectional"/>
+    </net>
+    <net code="9" name="/BT_UART_TX" class="Default">
+      <node ref="U1" pin="15" pinfunction="IO43/TX" pintype="bidirectional"/>
+      <node ref="U2" pin="27" pinfunction="IO16/RX2" pintype="bidirectional"/>
+    </net>
+    <net code="10" name="/I2C_SCL" class="Default">
+      <node ref="M1" pin="3" pinfunction="SCL" pintype="passive"/>
+      <node ref="U1" pin="27" pinfunction="IO9/SCL" pintype="bidirectional"/>
+    </net>
+    <net code="11" name="/I2C_SDA" class="Default">
+      <node ref="M1" pin="4" pinfunction="SDA" pintype="passive"/>
+      <node ref="U1" pin="28" pinfunction="IO8/SDA" pintype="bidirectional"/>
+    </net>
+    <net code="12" name="/I2S_BCLK" class="Default">
+      <node ref="A1" pin="12" pinfunction="GPIO18/I2S_BCLK" pintype="passive"/>
+      <node ref="U1" pin="5" pinfunction="IO17/A0" pintype="bidirectional"/>
+      <node ref="U2" pin="10" pinfunction="IO26" pintype="bidirectional"/>
+    </net>
+    <net code="13" name="/I2S_DATA" class="Default">
+      <node ref="A1" pin="40" pinfunction="GPIO21/I2S_DIN" pintype="passive"/>
+      <node ref="U1" pin="7" pinfunction="IO14/A2" pintype="bidirectional"/>
+      <node ref="U2" pin="36" pinfunction="IO22" pintype="bidirectional"/>
+    </net>
+    <net code="14" name="/I2S_LRC" class="Default">
+      <node ref="A1" pin="35" pinfunction="GPIO19/I2S_LRCK" pintype="passive"/>
+      <node ref="U1" pin="6" pinfunction="IO18/A1" pintype="bidirectional"/>
+      <node ref="U2" pin="9" pinfunction="IO25" pintype="bidirectional"/>
+    </net>
+    <net code="15" name="/NODE_IO0" class="Default">
+      <node ref="U1" pin="22" pinfunction="IO7/D11" pintype="bidirectional"/>
+      <node ref="U2" pin="25" pinfunction="IO0" pintype="bidirectional"/>
+    </net>
+    <net code="16" name="/SD_CS" class="Default">
+      <node ref="M2" pin="2" pinfunction="CS" pintype="passive"/>
+      <node ref="R2" pin="1" pintype="passive"/>
+      <node ref="U1" pin="24" pinfunction="IO1/D9" pintype="bidirectional"/>
+    </net>
+    <net code="17" name="/SPI_MISO" class="Default">
+      <node ref="M2" pin="5" pinfunction="MISO" pintype="passive"/>
+      <node ref="U1" pin="13" pinfunction="IO37/MI" pintype="bidirectional"/>
+    </net>
+    <net code="18" name="/SPI_MOSI" class="Default">
+      <node ref="A1" pin="19" pinfunction="GPIO10/LCD_MOSI" pintype="passive"/>
+      <node ref="M2" pin="3" pinfunction="MOSI" pintype="passive"/>
+      <node ref="U1" pin="12" pinfunction="IO35/MO" pintype="bidirectional"/>
+    </net>
+    <net code="19" name="/SPI_SCK" class="Default">
+      <node ref="A1" pin="23" pinfunction="GPIO11/LCD_SCLK" pintype="passive"/>
+      <node ref="M2" pin="4" pinfunction="CLK" pintype="passive"/>
+      <node ref="U1" pin="11" pinfunction="IO36/SCK" pintype="bidirectional"/>
+    </net>
+    <net code="20" name="/TFT_CS" class="Default">
+      <node ref="A1" pin="26" pinfunction="GPIO7/LCD_CS" pintype="passive"/>
+      <node ref="U1" pin="25" pinfunction="IO38/D6" pintype="bidirectional"/>
+    </net>
+    <net code="21" name="/TFT_DC" class="Default">
+      <node ref="A1" pin="21" pinfunction="GPIO9/LCD_DC" pintype="passive"/>
+      <node ref="U1" pin="26" pinfunction="IO33/D5" pintype="bidirectional"/>
+    </net>
+    <net code="22" name="/V5" class="Default">
+      <node ref="A1" pin="2" pinfunction="5V" pintype="power_in"/>
+      <node ref="A1" pin="4" pinfunction="5V" pintype="power_in"/>
+      <node ref="U3" pin="4" pinfunction="VOUT" pintype="power_out"/>
+    </net>
+    <net code="23" name="/VBAT" class="Default">
+      <node ref="U1" pin="17" pinfunction="BAT" pintype="power_out"/>
+      <node ref="U3" pin="2" pinfunction="VIN" pintype="power_in"/>
+    </net>
+    <net code="24" name="GND" class="Default">
+      <node ref="A1" pin="14" pinfunction="GND" pintype="power_in"/>
+      <node ref="A1" pin="20" pinfunction="GND" pintype="power_in"/>
+      <node ref="A1" pin="25" pinfunction="GND" pintype="power_in"/>
+      <node ref="A1" pin="30" pinfunction="GND" pintype="power_in"/>
+      <node ref="A1" pin="34" pinfunction="GND" pintype="power_in"/>
+      <node ref="A1" pin="39" pinfunction="GND" pintype="power_in"/>
+      <node ref="A1" pin="6" pinfunction="GND" pintype="power_in"/>
+      <node ref="A1" pin="9" pinfunction="GND" pintype="power_in"/>
+      <node ref="M1" pin="2" pinfunction="GND" pintype="power_in"/>
+      <node ref="M2" pin="6" pinfunction="GND" pintype="power_in"/>
+      <node ref="R1" pin="2" pintype="passive"/>
+      <node ref="U1" pin="4" pinfunction="GND" pintype="power_in"/>
+      <node ref="U2" pin="14" pinfunction="GND" pintype="power_in"/>
+      <node ref="U2" pin="32" pinfunction="GND" pintype="power_in"/>
+      <node ref="U2" pin="38" pinfunction="GND" pintype="power_in"/>
+      <node ref="U3" pin="3" pinfunction="GND" pintype="power_in"/>
+    </net>
+    <net code="25" name="unconnected-(A1-GPIO2/SDA-Pad3)" class="Default">
+      <node ref="A1" pin="3" pinfunction="GPIO2/SDA" pintype="passive+no_connect"/>
+    </net>
+    <net code="26" name="unconnected-(A1-GPIO3/SCL-Pad5)" class="Default">
+      <node ref="A1" pin="5" pinfunction="GPIO3/SCL" pintype="passive+no_connect"/>
+    </net>
+    <net code="27" name="unconnected-(A1-GPIO4-Pad7)" class="Default">
+      <node ref="A1" pin="7" pinfunction="GPIO4" pintype="passive+no_connect"/>
+    </net>
+    <net code="28" name="unconnected-(A1-GPIO8/CE0-Pad24)" class="Default">
+      <node ref="A1" pin="24" pinfunction="GPIO8/CE0" pintype="passive+no_connect"/>
+    </net>
+    <net code="29" name="unconnected-(A1-GPIO12-Pad32)" class="Default">
+      <node ref="A1" pin="32" pinfunction="GPIO12" pintype="passive+no_connect"/>
+    </net>
+    <net code="30" name="unconnected-(A1-GPIO14/TXD-Pad8)" class="Default">
+      <node ref="A1" pin="8" pinfunction="GPIO14/TXD" pintype="passive+no_connect"/>
+    </net>
+    <net code="31" name="unconnected-(A1-GPIO15/RXD-Pad10)" class="Default">
+      <node ref="A1" pin="10" pinfunction="GPIO15/RXD" pintype="passive+no_connect"/>
+    </net>
+    <net code="32" name="unconnected-(A1-GPIO17-Pad11)" class="Default">
+      <node ref="A1" pin="11" pinfunction="GPIO17" pintype="passive+no_connect"/>
+    </net>
+    <net code="33" name="unconnected-(A1-GPIO20-Pad38)" class="Default">
+      <node ref="A1" pin="38" pinfunction="GPIO20" pintype="passive+no_connect"/>
+    </net>
+    <net code="34" name="unconnected-(A1-GPIO22-Pad15)" class="Default">
+      <node ref="A1" pin="15" pinfunction="GPIO22" pintype="passive+no_connect"/>
+    </net>
+    <net code="35" name="unconnected-(A1-GPIO23-Pad16)" class="Default">
+      <node ref="A1" pin="16" pinfunction="GPIO23" pintype="passive+no_connect"/>
+    </net>
+    <net code="36" name="unconnected-(A1-GPIO26-Pad37)" class="Default">
+      <node ref="A1" pin="37" pinfunction="GPIO26" pintype="passive+no_connect"/>
+    </net>
+    <net code="37" name="unconnected-(A1-GPIO27-Pad13)" class="Default">
+      <node ref="A1" pin="13" pinfunction="GPIO27" pintype="passive+no_connect"/>
+    </net>
+    <net code="38" name="unconnected-(A1-ID_SC-Pad28)" class="Default">
+      <node ref="A1" pin="28" pinfunction="ID_SC" pintype="passive+no_connect"/>
+    </net>
+    <net code="39" name="unconnected-(A1-ID_SD-Pad27)" class="Default">
+      <node ref="A1" pin="27" pinfunction="ID_SD" pintype="passive+no_connect"/>
+    </net>
+    <net code="40" name="unconnected-(M1-AD0-Pad7)" class="Default">
+      <node ref="M1" pin="7" pinfunction="AD0" pintype="passive+no_connect"/>
+    </net>
+    <net code="41" name="unconnected-(M1-INT-Pad8)" class="Default">
+      <node ref="M1" pin="8" pinfunction="INT" pintype="passive+no_connect"/>
+    </net>
+    <net code="42" name="unconnected-(M1-XCL-Pad6)" class="Default">
+      <node ref="M1" pin="6" pinfunction="XCL" pintype="passive+no_connect"/>
+    </net>
+    <net code="43" name="unconnected-(M1-XDA-Pad5)" class="Default">
+      <node ref="M1" pin="5" pinfunction="XDA" pintype="passive+no_connect"/>
+    </net>
+    <net code="44" name="unconnected-(U1-3V3_LDO1-Pad2)" class="Default">
+      <node ref="U1" pin="2" pinfunction="3V3_LDO1" pintype="power_out+no_connect"/>
+    </net>
+    <net code="45" name="unconnected-(U1-5V-Pad19)" class="Default">
+      <node ref="U1" pin="19" pinfunction="5V" pintype="passive+no_connect"/>
+    </net>
+    <net code="46" name="unconnected-(U1-EN-Pad18)" class="Default">
+      <node ref="U1" pin="18" pinfunction="EN" pintype="passive+no_connect"/>
+    </net>
+    <net code="47" name="unconnected-(U1-IO0-Pad3)" class="Default">
+      <node ref="U1" pin="3" pinfunction="IO0" pintype="bidirectional+no_connect"/>
+    </net>
+    <net code="48" name="unconnected-(U1-RST-Pad1)" class="Default">
+      <node ref="U1" pin="1" pinfunction="RST" pintype="passive+no_connect"/>
+    </net>
+    <net code="49" name="unconnected-(U2-5V-Pad19)" class="Default">
+      <node ref="U2" pin="19" pinfunction="5V" pintype="passive+no_connect"/>
+    </net>
+    <net code="50" name="unconnected-(U2-EN-Pad2)" class="Default">
+      <node ref="U2" pin="2" pinfunction="EN" pintype="passive+no_connect"/>
+    </net>
+    <net code="51" name="unconnected-(U2-IO1/TX0-Pad35)" class="Default">
+      <node ref="U2" pin="35" pinfunction="IO1/TX0" pintype="bidirectional+no_connect"/>
+    </net>
+    <net code="52" name="unconnected-(U2-IO2-Pad24)" class="Default">
+      <node ref="U2" pin="24" pinfunction="IO2" pintype="bidirectional+no_connect"/>
+    </net>
+    <net code="53" name="unconnected-(U2-IO3/RX0-Pad34)" class="Default">
+      <node ref="U2" pin="34" pinfunction="IO3/RX0" pintype="bidirectional+no_connect"/>
+    </net>
+    <net code="54" name="unconnected-(U2-IO4-Pad26)" class="Default">
+      <node ref="U2" pin="26" pinfunction="IO4" pintype="bidirectional+no_connect"/>
+    </net>
+    <net code="55" name="unconnected-(U2-IO5-Pad29)" class="Default">
+      <node ref="U2" pin="29" pinfunction="IO5" pintype="bidirectional+no_connect"/>
+    </net>
+    <net code="56" name="unconnected-(U2-IO6/CLK-Pad20)" class="Default">
+      <node ref="U2" pin="20" pinfunction="IO6/CLK" pintype="bidirectional+no_connect"/>
+    </net>
+    <net code="57" name="unconnected-(U2-IO7/SD0-Pad21)" class="Default">
+      <node ref="U2" pin="21" pinfunction="IO7/SD0" pintype="bidirectional+no_connect"/>
+    </net>
+    <net code="58" name="unconnected-(U2-IO8/SD1-Pad22)" class="Default">
+      <node ref="U2" pin="22" pinfunction="IO8/SD1" pintype="bidirectional+no_connect"/>
+    </net>
+    <net code="59" name="unconnected-(U2-IO9/SD2-Pad16)" class="Default">
+      <node ref="U2" pin="16" pinfunction="IO9/SD2" pintype="bidirectional+no_connect"/>
+    </net>
+    <net code="60" name="unconnected-(U2-IO10/SD3-Pad17)" class="Default">
+      <node ref="U2" pin="17" pinfunction="IO10/SD3" pintype="bidirectional+no_connect"/>
+    </net>
+    <net code="61" name="unconnected-(U2-IO11/CMD-Pad18)" class="Default">
+      <node ref="U2" pin="18" pinfunction="IO11/CMD" pintype="bidirectional+no_connect"/>
+    </net>
+    <net code="62" name="unconnected-(U2-IO12-Pad13)" class="Default">
+      <node ref="U2" pin="13" pinfunction="IO12" pintype="bidirectional+no_connect"/>
+    </net>
+    <net code="63" name="unconnected-(U2-IO13-Pad15)" class="Default">
+      <node ref="U2" pin="15" pinfunction="IO13" pintype="bidirectional+no_connect"/>
+    </net>
+    <net code="64" name="unconnected-(U2-IO14-Pad12)" class="Default">
+      <node ref="U2" pin="12" pinfunction="IO14" pintype="bidirectional+no_connect"/>
+    </net>
+    <net code="65" name="unconnected-(U2-IO15-Pad23)" class="Default">
+      <node ref="U2" pin="23" pinfunction="IO15" pintype="bidirectional+no_connect"/>
+    </net>
+    <net code="66" name="unconnected-(U2-IO18-Pad30)" class="Default">
+      <node ref="U2" pin="30" pinfunction="IO18" pintype="bidirectional+no_connect"/>
+    </net>
+    <net code="67" name="unconnected-(U2-IO19-Pad31)" class="Default">
+      <node ref="U2" pin="31" pinfunction="IO19" pintype="bidirectional+no_connect"/>
+    </net>
+    <net code="68" name="unconnected-(U2-IO21-Pad33)" class="Default">
+      <node ref="U2" pin="33" pinfunction="IO21" pintype="bidirectional+no_connect"/>
+    </net>
+    <net code="69" name="unconnected-(U2-IO23-Pad37)" class="Default">
+      <node ref="U2" pin="37" pinfunction="IO23" pintype="bidirectional+no_connect"/>
+    </net>
+    <net code="70" name="unconnected-(U2-IO27-Pad11)" class="Default">
+      <node ref="U2" pin="11" pinfunction="IO27" pintype="bidirectional+no_connect"/>
+    </net>
+    <net code="71" name="unconnected-(U2-IO32-Pad7)" class="Default">
+      <node ref="U2" pin="7" pinfunction="IO32" pintype="bidirectional+no_connect"/>
+    </net>
+    <net code="72" name="unconnected-(U2-IO33-Pad8)" class="Default">
+      <node ref="U2" pin="8" pinfunction="IO33" pintype="bidirectional+no_connect"/>
+    </net>
+    <net code="73" name="unconnected-(U2-IO34-Pad5)" class="Default">
+      <node ref="U2" pin="5" pinfunction="IO34" pintype="bidirectional+no_connect"/>
+    </net>
+    <net code="74" name="unconnected-(U2-IO35-Pad6)" class="Default">
+      <node ref="U2" pin="6" pinfunction="IO35" pintype="bidirectional+no_connect"/>
+    </net>
+    <net code="75" name="unconnected-(U2-IO36-Pad3)" class="Default">
+      <node ref="U2" pin="3" pinfunction="IO36" pintype="bidirectional+no_connect"/>
+    </net>
+    <net code="76" name="unconnected-(U2-IO39-Pad4)" class="Default">
+      <node ref="U2" pin="4" pinfunction="IO39" pintype="bidirectional+no_connect"/>
+    </net>
+  </nets>
+</export>

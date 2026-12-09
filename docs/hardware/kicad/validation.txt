@@ -1,0 +1,20 @@
+== schematic vs docs/hardware/aprils-speaker-netlist.csv (kicad-cli 9.0.2 netlist export)
+-- KiCad 8 file
+CSV rows parsed: 41, expected nets: 24, nets matching exactly: 24/24
+pins in schematic: 128, connected per CSV: 76, unconnected (no-connect): 52
+RESULT: MATCH
+
+-- KiCad 6 fallback file
+CSV rows parsed: 41, expected nets: 24, nets matching exactly: 24/24
+pins in schematic: 128, connected per CSV: 76, unconnected (no-connect): 52
+RESULT: MATCH
+
+== ERC (kicad-cli 9.0.2), KiCad 8 file
+ ** ERC messages: 25  Errors 0  Warnings 25
+      2 [lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+      6 [lib_symbol_issues]: The current configuration does not include the symbol library 'aprils_speaker'
+     17 [lib_symbol_issues]: The current configuration does not include the symbol library 'power'
+== ERC, KiCad 6 fallback file
+ ** ERC messages: 25  Errors 0  Warnings 25
+
+The only ERC messages are lib_symbol_issues warnings: symbols are embedded in the file instead of coming from KiCad library tables. No errors.
